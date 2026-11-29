@@ -37,6 +37,14 @@ static std::string Trim(const std::string& text)
   return (first != std::string::npos) ? text.substr(first, last - first + 1) : std::string();
 }
 
+// A layout is a line per key with the value trimmed on reading: a value with a line break or with blanks
+// at an end would come back as a broken line or as another value, and the whole layout would be lost
+// with it. Such a value stays in the window and is left out of the file
+static bool Storable(const std::string& value)
+{
+  return (value.find_first_of("\r\n") == std::string::npos) && (Trim(value) == value);
+}
+
 static bool ParseNumber(const std::string& text, long minimum, long maximum, long* value)
 {
   char* end;
@@ -442,7 +450,8 @@ bool SaveJournalLayout(const std::string& path, const std::vector<JournalLayout>
 
     for (index = 0; index < JOURNAL_FIELD_COUNT; index ++)
     {
-      if (!window.filter.values[index].empty())
+      if ((!window.filter.values[index].empty()) &&
+          (Storable(window.filter.values[index])))
       {
         // Empty stands for any
         file << fields[index] << " = " << window.filter.values[index] << '\n';
@@ -453,6 +462,12 @@ bool SaveJournalLayout(const std::string& path, const std::vector<JournalLayout>
 
     for (const JournalText& text : window.filter.texts)
     {
+      if (!Storable(text.text))
+      {
+        //
+        continue;
+      }
+
       // Each text of the chain with its options after it
       file << "text = " << text.text << '\n';
       if (text.mode & JOURNAL_TEXT_EXPRESSION)  file << "regex = yes\n";
@@ -465,8 +480,11 @@ bool SaveJournalLayout(const std::string& path, const std::vector<JournalLayout>
 
     for (const std::string& match : window.filter.matches)
     {
-      // Raw FIELD=VALUE
-      file << "match = " << match << '\n';
+      if (Storable(match))
+      {
+        // Raw FIELD=VALUE, of a multiline MESSAGE from Hide or Show in the entry it is not
+        file << "match = " << match << '\n';
+      }
     }
 
     file << "levels = ";
