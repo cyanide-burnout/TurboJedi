@@ -297,20 +297,13 @@ static bool Step(Operation& operation, bool paused, int64_t now)
       for (const PluginAction& action : actions)
       {
         result = std::min(result, sd_bus_message_open_container(reply, 'a', "{sv}"));
-        result = std::min(result, AppendString(reply, "title", IsText(action.title) ? action.title : ""));
+        result = std::min(result, AppendString(reply, "title", action.title));
         result = std::min(result, AppendString(reply, "plugin", action.plugin));
 
         if (!action.path.empty())
         {
           // The submenus it is in, the outer one first
-          std::vector<std::string> path;
-
-          for (const std::string& title : action.path)
-          {
-            path.push_back(IsText(title) ? title : "");
-          }
-
-          result = std::min(result, AppendStrings(reply, "path", path));
+          result = std::min(result, AppendStrings(reply, "path", action.path));
         }
 
         result = std::min(result, sd_bus_message_close_container(reply));

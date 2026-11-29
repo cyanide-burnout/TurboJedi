@@ -108,6 +108,14 @@ An entry is `a{sv}`, every field of it, as a plugin gets `entry`:
 
 An entry that is not there is an empty dictionary.
 
+### Strings that are not UTF-8
+
+D-Bus takes only UTF-8 in a string. Fields of an entry go as bytes then, see above; any other string of an answer, a
+filter of a window, its title, a watch, a line of a watch or an action, has each byte that is not a character written as
+`\xNN` instead. A filter made by Hide or Show on a field in Latin-1 comes as `_COMM=caf\xE9`. Such a value tells what
+the window has, it does not go back: given to `OpenWindow()` or `Query()`, it is the four characters `\xE9`, and a
+backslash of a value that is text is not written in any other way.
+
 ## Methods
 
 ### Reading

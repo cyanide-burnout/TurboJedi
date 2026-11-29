@@ -58,7 +58,7 @@ static size_t GetCharacterLength(const std::string& value, size_t index)
   return count + 1;
 }
 
-bool IsText(const std::string& value)
+static bool IsText(const std::string& value)
 {
   size_t index;
   size_t length;

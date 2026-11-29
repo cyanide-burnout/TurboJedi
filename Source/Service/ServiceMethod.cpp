@@ -549,8 +549,8 @@ static int ListWatches(sd_bus_message* message, void*, sd_bus_error* error)
       result = std::min(result, AppendString(reply, "key", watch->key));
       result = std::min(result, AppendString(reply, "title", watch->title));
       result = std::min(result, AppendString(reply, "state", (watch->state == WATCH_FAILED) ? "failed" : (watch->state == WATCH_STOPPED) ? "stopped" : "active"));
-      result = std::min(result, AppendString(reply, "status", IsText(watch->status) ? watch->status : ""));
-      result = std::min(result, AppendString(reply, "reason", IsText(watch->reason) ? watch->reason : ""));
+      result = std::min(result, AppendString(reply, "status", watch->status));
+      result = std::min(result, AppendString(reply, "reason", watch->reason));
       result = std::min(result, sd_bus_message_append(reply, "{sv}", "gaps", "u", (uint32_t)watch->gaps));
       result = std::min(result, sd_bus_message_append(reply, "{sv}", "unread", "u", (uint32_t)watch->unread()));
       result = std::min(result, sd_bus_message_append(reply, "{sv}", "latest", "t", watch->latest));
@@ -591,7 +591,7 @@ static int GetWatchLines(sd_bus_message* message, void*, sd_bus_error* error)
       result = std::min(result, sd_bus_message_open_container(reply, 'a', "{sv}"));
       result = std::min(result, sd_bus_message_append(reply, "{sv}", "number", "t", line->number));
       result = std::min(result, sd_bus_message_append(reply, "{sv}", "moment", "t", line->moment));
-      result = std::min(result, AppendString(reply, "text", IsText(line->text) ? line->text : ""));
+      result = std::min(result, AppendString(reply, "text", line->text));
       result = std::min(result, sd_bus_message_append(reply, "{sv}", "unread", "b", (int)line->unread));
 
       if (!line->entry.cursor.empty())

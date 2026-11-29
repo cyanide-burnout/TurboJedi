@@ -117,7 +117,6 @@ extern bool delegated;               // A root instance started by sudo answers 
 extern uid_t delegate;
 extern uint64_t started;             // Microseconds of CLOCK_REALTIME
 
-bool IsText(const std::string& value);
 int AppendString(sd_bus_message* message, const char* key, const std::string& value);
 int AppendStrings(sd_bus_message* message, const char* key, const std::vector<std::string>& values);
 int AppendFilter(sd_bus_message* message, const JournalFilter& filter);
