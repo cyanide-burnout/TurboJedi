@@ -12,48 +12,60 @@ static const char* const LevelNames[] = { "emerg", "alert", "crit", "err", "warn
 static const char LevelLetters[] = "EACRWNID";
 
 // A value D-Bus takes as a string: UTF-8 without NUL, each character in its shortest form, no surrogates, nothing past
-// U+10FFFF; sd-bus refuses the message otherwise
-bool IsText(const std::string& value)
+// U+10FFFF; sd-bus refuses the message otherwise. The length of the character at index, zero when it is not one
+static size_t GetCharacterLength(const std::string& value, size_t index)
 {
-  size_t index;
   size_t count;
   uint32_t code;
   unsigned char byte;
 
-  for (index = 0; index < value.size(); index += count + 1)
+  byte = value[index];
+
+  if      (byte == 0x00)          return 0;
+  else if (byte <  0x80)          return 1;
+  else if ((byte & 0xe0) == 0xc0) count = 1, code = byte & 0x1f;
+  else if ((byte & 0xf0) == 0xe0) count = 2, code = byte & 0x0f;
+  else if ((byte & 0xf8) == 0xf0) count = 3, code = byte & 0x07;
+  else                            return 0;
+
+  if (count >= value.size() - index)
   {
-    byte = value[index];
+    // Cut short
+    return 0;
+  }
 
-    if      (byte == 0x00)          return false;
-    else if (byte <  0x80)          count = 0, code = byte;
-    else if ((byte & 0xe0) == 0xc0) count = 1, code = byte & 0x1f;
-    else if ((byte & 0xf0) == 0xe0) count = 2, code = byte & 0x0f;
-    else if ((byte & 0xf8) == 0xf0) count = 3, code = byte & 0x07;
-    else                            return false;
+  for (size_t next = 1; next <= count; next ++)
+  {
+    byte = value[index + next];
 
-    if (count >= value.size() - index)
+    if ((byte & 0xc0) != 0x80)
     {
-      // Cut short
-      return false;
+      return 0;
     }
 
-    for (size_t next = 1; next <= count; next ++)
-    {
-      byte = value[index + next];
+    code = (code << 6) | (byte & 0x3f);
+  }
 
-      if ((byte & 0xc0) != 0x80)
-      {
-        return false;
-      }
+  if (((count == 1) && (code < 0x80)) ||
+      ((count == 2) && (code < 0x800)) ||
+      ((count == 3) && (code < 0x10000)) ||
+      ((code >= 0xd800) && (code <= 0xdfff)) ||
+      (code > 0x10ffff))
+  {
+    return 0;
+  }
 
-      code = (code << 6) | (byte & 0x3f);
-    }
+  return count + 1;
+}
 
-    if (((count == 1) && (code < 0x80)) ||
-        ((count == 2) && (code < 0x800)) ||
-        ((count == 3) && (code < 0x10000)) ||
-        ((code >= 0xd800) && (code <= 0xdfff)) ||
-        (code > 0x10ffff))
+bool IsText(const std::string& value)
+{
+  size_t index;
+  size_t length;
+
+  for (index = 0; index < value.size(); index += length)
+  {
+    if ((length = GetCharacterLength(value, index)) == 0)
     {
       return false;
     }
@@ -62,11 +74,37 @@ bool IsText(const std::string& value)
   return true;
 }
 
+// A value that is not text, such as a filter of Hide or Show on a field in Latin-1, goes with each byte that is not
+// a character written as \xNN: the whole reply would be refused for it otherwise, ListWindows() and Describe() with
+// every tool of the MCP server behind them, for as long as the window is open
+static std::string MakeText(const std::string& value)
+{
+  char code[8];
+  size_t index;
+  size_t length;
+  std::string result;
+
+  for (index = 0; index < value.size(); index += length)
+  {
+    if ((length = GetCharacterLength(value, index)) == 0)
+    {
+      snprintf(code, sizeof(code), "\\x%02X", (unsigned char)value[index]);
+      result += code;
+      length  = 1;
+      continue;
+    }
+
+    result.append(value, index, length);
+  }
+
+  return result;
+}
+
 // Appending to a message: every call adds to the result, an error of sd-bus stays negative
 
 int AppendString(sd_bus_message* message, const char* key, const std::string& value)
 {
-  return sd_bus_message_append(message, "{sv}", key, "s", value.c_str());
+  return sd_bus_message_append(message, "{sv}", key, "s", IsText(value) ? value.c_str() : MakeText(value).c_str());
 }
 
 int AppendStrings(sd_bus_message* message, const char* key, const std::vector<std::string>& values)
@@ -80,7 +118,7 @@ int AppendStrings(sd_bus_message* message, const char* key, const std::vector<st
 
   for (const std::string& value : values)
   {
-    result = std::min(result, sd_bus_message_append(message, "s", value.c_str()));
+    result = std::min(result, sd_bus_message_append(message, "s", IsText(value) ? value.c_str() : MakeText(value).c_str()));
   }
 
   result = std::min(result, sd_bus_message_close_container(message));
