@@ -18,6 +18,9 @@
 #define LAYOUT_WATCH_LIST   1
 #define LAYOUT_WATCH_LINES  2
 
+// What a layout without windows tells, all of them closed before an exit; not a broken one
+#define LAYOUT_EMPTY  "no [journal] or [timeline] sections"
+
 struct JournalLayout
 {
   int bounds[4];  // Left, top, right, bottom

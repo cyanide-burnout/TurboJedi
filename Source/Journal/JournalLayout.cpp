@@ -37,12 +37,22 @@ static std::string Trim(const std::string& text)
   return (first != std::string::npos) ? text.substr(first, last - first + 1) : std::string();
 }
 
-// A layout is a line per key with the value trimmed on reading: a value with a line break or with blanks
-// at an end would come back as a broken line or as another value, and the whole layout would be lost
-// with it. Such a value stays in the window and is left out of the file
-static bool Storable(const std::string& value)
+// A layout is a line per key: a value with a line break, of a multiline MESSAGE from Hide or Show in the entry,
+// would come back as a broken line and the whole layout would be lost with it. Such a value stays in the window,
+// the file tells in a comment which one it has left out; blanks at an end are trimmed on reading as before
+static bool Storable(std::ofstream& file, const char* key, const std::string& value)
 {
-  return (value.find_first_of("\r\n") == std::string::npos) && (Trim(value) == value);
+  size_t end;
+
+  end = value.find_first_of("\r\n");
+
+  if (end == std::string::npos)
+  {
+    return true;
+  }
+
+  file << "# " << key << " = " << value.substr(0, end) << " ... is left out, its value has a line break\n";
+  return false;
 }
 
 static bool ParseNumber(const std::string& text, long minimum, long maximum, long* value)
@@ -395,7 +405,7 @@ bool LoadJournalLayout(const std::string& path, std::vector<JournalLayout>& wind
     }
   }
 
-  error = windows.empty() ? "no [journal] or [timeline] sections" : "";
+  error = windows.empty() ? LAYOUT_EMPTY : "";
   return !windows.empty();
 }
 
@@ -451,7 +461,7 @@ bool SaveJournalLayout(const std::string& path, const std::vector<JournalLayout>
     for (index = 0; index < JOURNAL_FIELD_COUNT; index ++)
     {
       if ((!window.filter.values[index].empty()) &&
-          (Storable(window.filter.values[index])))
+          (Storable(file, fields[index], window.filter.values[index])))
       {
         // Empty stands for any
         file << fields[index] << " = " << window.filter.values[index] << '\n';
@@ -462,9 +472,9 @@ bool SaveJournalLayout(const std::string& path, const std::vector<JournalLayout>
 
     for (const JournalText& text : window.filter.texts)
     {
-      if (!Storable(text.text))
+      if (!Storable(file, "text", text.text))
       {
-        //
+        // Its options go with it
         continue;
       }
 
@@ -480,9 +490,9 @@ bool SaveJournalLayout(const std::string& path, const std::vector<JournalLayout>
 
     for (const std::string& match : window.filter.matches)
     {
-      if (Storable(match))
+      if (Storable(file, "match", match))
       {
-        // Raw FIELD=VALUE, of a multiline MESSAGE from Hide or Show in the entry it is not
+        // Raw FIELD=VALUE
         file << "match = " << match << '\n';
       }
     }

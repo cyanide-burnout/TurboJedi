@@ -462,6 +462,20 @@ int main(int count, char* const* arguments)
   last   = GetLastPath();
   layout = (layout.empty() && !custom) ? last : layout;
 
+  if ((!layout.empty()) &&
+      (layout == last) &&
+      (access(last.c_str(), R_OK) == 0) &&
+      (!LoadJournalLayout(last, windows, watches, universal, error)) &&
+      (error != LAYOUT_EMPTY))
+  {
+    // The exit would write over a last layout that cannot be read, it is kept beside for the user to mend
+    path = last + ".bad";
+    problems.push_back((rename(last.c_str(), path.c_str()) == 0) ?
+      "The last layout cannot be read, " + error + ", it is kept in " + path :
+      "The last layout cannot be read, " + error + ", the exit writes over it");
+    layout.clear();
+  }
+
   SetTextLocale();
   RaiseFileLimit();
 
