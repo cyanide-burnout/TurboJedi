@@ -149,7 +149,8 @@ It looks at the machine (the memory and what of it is free, the cores, a GPU of 
 the models, `manifest.json` beside them on [Hugging Face](https://huggingface.co/icelord-rus/arrakis), and offers the
 best one the free memory carries; a model taught on other instructions than the ones of the installed plugin is not
 offered. It takes llama-server of the system, on macOS of Homebrew, else the release of llama.cpp the models are
-evaluated with, checks every file it downloads by its sha256, runs the model as a service on 127.0.0.1 and writes
+evaluated with, checks every file it downloads by its sha256, runs the model as a service on 127.0.0.1 without a
+cache of prompts in memory and on Linux on the CPU alone, as the memory of the manifest is measured, and writes
 `arrakis.d/50-local.conf`: an engine for each language the model answers in, as `languages` of its manifest tells,
 `qwen35-08b-ru` and `qwen35-08b-en`, each with its `language`, so Choose the model of the Plugins menu chooses the
 language as well and keeps it with the model; without `languages`, one engine, `local`, of the language of the
@@ -161,8 +162,9 @@ settings. `arrakis.conf` stays as it is. Last, it asks the model once.
 | as a user | `~/.local/share/arrakis` | `arrakis-llama.service` of `systemd --user` | `~/.config/turbojedi/arrakis.d/50-local.conf` |
 | on macOS | `~/.local/share/arrakis` | the launch agent `me.burnaway.arrakis` | none, for a server over `ssh -R` as below |
 
-`sh -s -- --yes` asks nothing, `--model NAME` takes that model of the manifest, `--dry-run` tells the plan and does
-nothing, `--remove` takes away all it has set up, as `installed.txt` of its files tells. Run again, it takes another
+`sh -s -- --yes` asks nothing, `--model NAME` takes that model of the manifest, `--gpu` puts the layers on a GPU (of
+Vulkan for the release of llama.cpp, the service of root in the groups render and video), `--dry-run` tells the plan
+and does nothing, `--remove` takes away all it has set up, as `installed.txt` of its files tells. Run again, it takes another
 model and keeps the port and the rest. A service of a user runs while the user is logged in, `loginctl enable-linger`
 keeps it after. The models are taught by Dmitry Teplitsky ([icelord75](https://github.com/icelord75), ice@icelord.net), of Qwen3.5 and Gemma 4 (Apache 2.0) on
 journals and on Loghub (CC BY 4.0): questions about the models, how they are taught and how well they answer, go to him.

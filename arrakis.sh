@@ -9,8 +9,9 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis.sh | sh
 #
-# Options after `sh -s --`: --yes asks nothing, --model NAME takes that model of the manifest, --dry-run tells what
-# would be done and does nothing, --remove takes away all it has set up. Run as root it serves every user of the
+# Options after `sh -s --`: --yes asks nothing, --model NAME takes that model of the manifest, --gpu puts the layers of
+# the model on a GPU (on Linux the model runs on the CPU alone without it, a GPU may be busy with something else),
+# --dry-run tells what would be done and does nothing, --remove takes away all it has set up. Run as root it serves every user of the
 # machine (/opt/arrakis, a unit of systemd, /etc/turbojedi/arrakis.d), as a user that user alone (~/.local/share/arrakis,
 # a unit of systemd --user, ~/.config/turbojedi/arrakis.d). Run again, it takes a new model of the manifest and keeps
 # what is there already. TurboJedi is not installed by it, install.sh does that; on macOS, where TurboJedi does not
@@ -45,6 +46,7 @@ LABEL=me.burnaway.arrakis
 
 YES=
 MODEL=
+OFFLOAD=
 DRY=
 REMOVE=
 
@@ -117,9 +119,10 @@ do
   case "$1" in
     --yes|-y)  YES=1 ;;
     --model)   [ $# -gt 1 ] || Fail "--model takes the name of a model"; MODEL=$2; shift ;;
+    --gpu)     OFFLOAD=1 ;;
     --dry-run) DRY=1 ;;
     --remove)  REMOVE=1 ;;
-    *)         Fail "unknown option $1: --yes, --model NAME, --dry-run or --remove" ;;
+    *)         Fail "unknown option $1: --yes, --model NAME, --gpu, --dry-run or --remove" ;;
   esac
   shift
 done
@@ -213,7 +216,7 @@ then
   if ls /dev/dri/renderD* > /dev/null 2>&1 &&
      { ldconfig -p 2> /dev/null | grep -q 'libvulkan\.so\.1'; }
   then
-    # A GPU of the kernel and the loader of Vulkan, llama-server puts the layers there that fit
+    # A GPU of the kernel and the loader of Vulkan: with --gpu llama-server puts the layers there that fit
     VULKAN=vulkan-
     GPU=Vulkan
   fi
@@ -392,10 +395,22 @@ then
   HOW="llama.cpp of Homebrew, brew install llama.cpp"
 else
   case "$SYSTEM" in
-    Linux)  BUILD=ubuntu-$VULKAN$ARCH ;;
+    Linux)  BUILD=ubuntu-${OFFLOAD:+$VULKAN}$ARCH ;;
     Darwin) BUILD=macos-$ARCH ;;
   esac
   HOW="llama.cpp $LLAMA, $BUILD, into $BASE"
+fi
+
+# Where the layers of the model go: on Linux the CPU alone but with --gpu, the memory of the manifest is of the CPU
+
+if [ "$SYSTEM" = Darwin ]
+then
+  WHERE=${GPU:-the CPU}
+elif [ -n "$OFFLOAD" ]
+then
+  WHERE="the layers on ${GPU:-a GPU llama-server finds} as far as they fit"
+else
+  WHERE="the CPU alone${GPU:+, --gpu takes $GPU}"
 fi
 
 # The port of a run before, or the first free one from 8080 on: nothing answers there
@@ -417,7 +432,7 @@ fi
 echo "The plan:"
 echo "  model        $NAME, grade $GRADE, $((SIZE / 1048576)) MB into $BASE/models"
 echo "  server       $HOW"
-echo "  service      $SERVICE, llama-server on 127.0.0.1:$PORT, $CORES threads, context $CONTEXT"
+echo "  service      $SERVICE, llama-server on 127.0.0.1:$PORT, $CORES threads, context $CONTEXT, $WHERE"
 [ -n "$DROP" ] && echo "  plugin       $DROP/$ENGINE, the engines $ENGINES of Arrakis"
 echo "  record       $STATE, for arrakis.sh --remove"
 echo
@@ -450,10 +465,13 @@ do
   [ "$OLD" = "$BASE/models/$NAME.gguf" ] || rm -f "$OLD"
 done
 
-# The service: on 127.0.0.1 alone, the chat template without thinking when the model is taught so
+# The service: on 127.0.0.1 alone, no cache of prompts in memory (up to 8 GB of it by default, the memory of the
+# manifest is measured without it), on Linux no GPU but with --gpu, the chat template without thinking when the model
+# is taught so
 
 # The command of the service as the arguments of the shell, each one whole: a path may hold blanks
-set -- "$SERVER" -m "$BASE/models/$NAME.gguf" --host 127.0.0.1 --port "$PORT" -c "$CONTEXT" -t "$CORES" --jinja --alias "$NAME" --no-webui
+set -- "$SERVER" -m "$BASE/models/$NAME.gguf" --host 127.0.0.1 --port "$PORT" -c "$CONTEXT" -t "$CORES" --cache-ram 0 --jinja --alias "$NAME" --no-webui
+[ "$SYSTEM" = Linux ] && [ -z "$OFFLOAD" ] && set -- "$@" --device none
 [ "$THINKING" = false ] && set -- "$@" --chat-template-kwargs '{"enable_thinking":false}'
 
 Stop
@@ -463,7 +481,7 @@ if [ "$SYSTEM" = Linux ]
 then
   GROUPS_=
 
-  if [ "$(id -u)" -eq 0 ] && [ -n "$VULKAN" ]
+  if [ "$(id -u)" -eq 0 ] && [ -n "$OFFLOAD" ] && [ -n "$VULKAN" ]
   then
     # The user of the service is made for it alone, the GPU is of these groups
     for GROUP in render video
