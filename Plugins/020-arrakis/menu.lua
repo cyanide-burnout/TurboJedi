@@ -75,7 +75,7 @@ function M.status()
     ('Service   %s at %s'):format(engine.format, engine.url),
     ('Model     %s'):format(engine.model or 'of the server'),
     ('Key       %s'):format(engine.key and 'set' or 'none'),
-    ('Language  %s, %s, Choose the language of the Plugins menu changes it'):format(settings.language(engine), engine.told),
+    ('Language  %s'):format(settings.language(engine)),
     ('Budget    %d characters of entries'):format(engine.budget),
     ('Timeout   %s'):format((engine.timeout > 0) and (engine.timeout .. ' seconds') or 'none'),
     ('Tokens    %s'):format(engine.tokens or ((engine.format == 'anthropic') and request.TOKENS) or 'of the server'),

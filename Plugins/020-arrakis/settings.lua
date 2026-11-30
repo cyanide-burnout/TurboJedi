@@ -95,12 +95,9 @@ local function engine(common, section, name, files, where)
       name and (', the engine ' .. name .. ' there,') or ''))
   end
 
-  -- The language of the answers, of the locale when not said: ru of ru_RU.UTF-8, en of C.UTF-8 and POSIX; the one
-  -- chosen in the Plugins menu goes over both, and the first item there gives this one back
+  -- The language of the answers, of the locale when not said: ru of ru_RU.UTF-8, en of C.UTF-8 and POSIX
   local locale = os.getenv('LC_ALL') or os.getenv('LC_MESSAGES') or os.getenv('LANG') or ''
-  settings.told       = settings.language and 'of the files' or 'of the locale'
-  settings.language   = settings.language or locale:match('^(%l%l%l?)_') or locale:match('^(%l%l%l?)$') or 'en'
-  settings.configured = { language = settings.language, told = settings.told }
+  settings.language = settings.language or locale:match('^(%l%l%l?)_') or locale:match('^(%l%l%l?)$') or 'en'
 
   -- The host of the address, and whether it is this machine: another one is asked about before the first request
   settings.host    = settings.url:match('^https?://%[([^%]]+)%]') or settings.url:match('^https?://([^/:]+)') or '?'
@@ -204,25 +201,9 @@ M.engines = (not M.failure) and engines or nil
 
 -- An address another than this machine a user has said yes to is kept in arrakis-trusted.txt among the settings of
 -- TurboJedi, a url a line, until it changes; under sudo the file of the user of sudo, whose arrakis.conf tells the url.
--- The engine chosen of several is kept in arrakis-chosen.txt, the first one offered the next time, the language chosen
--- in arrakis-language.txt, over the files and the locale for every engine
-local TRUSTED  = 'arrakis-trusted.txt'
-local CHOSEN   = 'arrakis-chosen.txt'
-local LANGUAGE = 'arrakis-language.txt'
-
--- The languages the models of Arrakis are taught and measured in, languages of their manifest.json; the others are
--- offered as well, a large model of a service speaks them
-local MEASURED = { 'ru', 'en' }
-
--- The language of every engine: the one chosen, or nil for the one of the files or of the locale
-local function speak(code)
-  for _, settings in ipairs(M.engines or { }) do
-    settings.language = code or settings.configured.language
-    settings.told     = code and 'chosen in the Plugins menu' or settings.configured.told
-  end
-end
-
-speak((turbojedi.settings(LANGUAGE) or ''):match('^%s*(%l%l%l?)%s*$'))
+-- The engine chosen of several is kept in arrakis-chosen.txt, the first one offered the next time
+local TRUSTED = 'arrakis-trusted.txt'
+local CHOSEN  = 'arrakis-chosen.txt'
 
 for _, settings in ipairs(M.engines or { }) do
   if not settings.trusted then
@@ -287,52 +268,6 @@ end
 -- The name of the language of the answers
 function M.language(settings)
   return LANGUAGES[settings.language] or settings.language
-end
-
--- Choose the language of the Plugins menu: the one of the files or of the locale first, the measured ones, the others
--- by their names, and a code of one's own; kept for the user, a file that cannot be written leaves it to this run
-function M.choose()
-  local engine   = current or M.engines[1]
-  local codes    = { }
-  local measured = { }
-  local items    = { ('As the settings tell: %s, %s'):format(LANGUAGES[engine.configured.language] or engine.configured.language, engine.configured.told) }
-  local initial  = 1
-
-  for _, code in ipairs(MEASURED) do
-    codes[#codes + 1] = code
-    measured[code]    = true
-  end
-
-  local others = { }
-  for code in pairs(LANGUAGES) do
-    if not measured[code] then others[#others + 1] = code end
-  end
-  table.sort(others, function(one, other) return LANGUAGES[one] < LANGUAGES[other] end)
-  for _, code in ipairs(others) do codes[#codes + 1] = code end
-
-  for index, code in ipairs(codes) do
-    items[index + 1] = ('%s, %s'):format(LANGUAGES[code], measured[code] and 'the models of Arrakis are measured in it' or 'not measured')
-    if (engine.told ~= engine.configured.told) and (engine.language == code) then initial = index + 1 end
-  end
-
-  items[#items + 1] = 'Another one, its code of ISO 639'
-
-  local _, index = turbojedi.choose('Arrakis: the language of the answers', items, initial)
-  if not index then return end
-
-  local code = codes[index - 1]
-
-  if index == #items then
-    local typed = turbojedi.input('The code of the language, ISO 639, as de or uk:', '')
-    if not typed then return end
-    code = typed:lower():match('^%s*(%l%l%l?)%s*$')
-    if not code then return turbojedi.message(('%s is no code of a language: two or three letters, as de'):format(typed), 'Arrakis') end
-  end
-
-  speak(code)
-
-  local kept, reason = turbojedi.settings(LANGUAGE, code and (code .. '\n') or '')
-  if not kept then turbojedi.log(('the language is not kept: %s'):format(tostring(reason)), { problem = true }) end
 end
 
 return M

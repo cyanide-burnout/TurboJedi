@@ -9,8 +9,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis.sh | sh
 #
-# Options after `sh -s --`: --yes asks nothing, --model NAME takes that model of the manifest, --language CODE the
-# language of the answers (ISO 639, as ru or en; without it the one of the locale, else en), --dry-run tells what
+# Options after `sh -s --`: --yes asks nothing, --model NAME takes that model of the manifest, --dry-run tells what
 # would be done and does nothing, --remove takes away all it has set up. Run as root it serves every user of the
 # machine (/opt/arrakis, a unit of systemd, /etc/turbojedi/arrakis.d), as a user that user alone (~/.local/share/arrakis,
 # a unit of systemd --user, ~/.config/turbojedi/arrakis.d). Run again, it takes a new model of the manifest and keeps
@@ -40,13 +39,12 @@ LlamaHash()
   esac
 }
 
-ENGINE=50-local.conf  # The file of arrakis.d, the engine local of the plugin
+ENGINE=50-local.conf  # The file of arrakis.d, the engines of the plugin
 UNIT=arrakis-llama    # The service, and the label of launchd as me.burnaway.arrakis
 LABEL=me.burnaway.arrakis
 
 YES=
 MODEL=
-SPEAK=
 DRY=
 REMOVE=
 
@@ -119,10 +117,9 @@ do
   case "$1" in
     --yes|-y)  YES=1 ;;
     --model)   [ $# -gt 1 ] || Fail "--model takes the name of a model"; MODEL=$2; shift ;;
-    --language) [ $# -gt 1 ] || Fail "--language takes a code, as ru or en"; SPEAK=$2; shift ;;
     --dry-run) DRY=1 ;;
     --remove)  REMOVE=1 ;;
-    *)         Fail "unknown option $1: --yes, --model NAME, --language CODE, --dry-run or --remove" ;;
+    *)         Fail "unknown option $1: --yes, --model NAME, --dry-run or --remove" ;;
   esac
   shift
 done
@@ -165,7 +162,7 @@ esac
 
 STATE=$BASE/installed.txt
 
-# What a run before has set up: model NAME, port N, language CODE, server PATH, unit PATH, engine PATH, a line each
+# What a run before has set up: model NAME, port N, server PATH, unit PATH, engine PATH, a line each
 
 Recall()
 {
@@ -364,50 +361,17 @@ fi
 
 [ "$NEED" -le "$SPARE" ] || Say "$NAME needs $NEED MB of free memory, $SPARE MB are: it may swap or be killed"
 
-# The language of the answers, for the file of arrakis.d: --language, the one of a run before, else the one of the
-# locale, ru of ru_RU.UTF-8, en of C or POSIX; the model is measured in the languages of the manifest, another one is
-# taken with a word
+# The engines of the plugin, one a language the model answers in as its manifest tells, Choose the model of the
+# Plugins menu takes one: qwen35-08b-ru and qwen35-08b-en, the date and the hash of the name left out; one engine,
+# local, of the language of the settings when the manifest tells none
 
-Speaks()
-{
-  case ",$SPOKEN," in
-    *",$1,"*) return 0 ;;
-  esac
-  return 1
-}
+SHORT=${NAME%-*-*}
+[ -n "$SHORT" ] || SHORT=$NAME
+ENGINES=local
 
-if [ -n "$DROP" ]
+if [ "$SPOKEN" != - ]
 then
-  if [ -z "$SPEAK" ]
-  then
-    SPEAK=$(Recall language)
-    LOCALE=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
-    case "$LOCALE" in
-      [a-z][a-z]|[a-z][a-z][a-z]|[a-z][a-z]_*|[a-z][a-z][a-z]_*) SPEAK=${SPEAK:-${LOCALE%%_*}} ;;
-    esac
-    SPEAK=${SPEAK:-en}
-
-    if [ -z "$YES" ] && Terminal
-    then
-      printf 'The language of the answers, a code of ISO 639, %s measured [%s]: ' "$( [ "$SPOKEN" = - ] && echo 'none' || echo "$SPOKEN")" "$SPEAK" > /dev/tty
-      read -r ANSWER < /dev/tty || ANSWER=
-      SPEAK=${ANSWER:-$SPEAK}
-    fi
-  fi
-
-  SPEAK=$(printf '%s' "$SPEAK" | tr 'A-Z' 'a-z')
-
-  case "$SPEAK" in
-    [a-z][a-z]|[a-z][a-z][a-z]) ;;
-    *) Fail "$SPEAK is no code of a language: two or three letters, as ru or en" ;;
-  esac
-
-  if Speaks "$SPEAK"
-  then
-    TOLD="$SPEAK, $NAME is measured in it"
-  else
-    TOLD="$SPEAK, $NAME is not measured in it and may answer worse"
-  fi
+  ENGINES=$(printf '%s' "$SPOKEN" | tr ',' '\n' | sed "s/^/$SHORT-/" | tr '\n' ' ' | sed 's/ $//')
 fi
 
 # llama-server: one of the system, Homebrew on macOS, else the release of llama.cpp the models are evaluated with
@@ -454,8 +418,7 @@ echo "The plan:"
 echo "  model        $NAME, grade $GRADE, $((SIZE / 1048576)) MB into $BASE/models"
 echo "  server       $HOW"
 echo "  service      $SERVICE, llama-server on 127.0.0.1:$PORT, $CORES threads, context $CONTEXT"
-[ -n "$DROP" ] && echo "  plugin       $DROP/$ENGINE, the engine local of Arrakis"
-[ -n "$DROP" ] && echo "  language     $TOLD"
+[ -n "$DROP" ] && echo "  plugin       $DROP/$ENGINE, the engines $ENGINES of Arrakis"
 echo "  record       $STATE, for arrakis.sh --remove"
 echo
 
@@ -574,18 +537,29 @@ then
   mkdir -p "$DROP"
   {
     echo "# Written by arrakis.sh of TurboJedi, taken away by arrakis.sh --remove"
-    echo "url    = http://127.0.0.1:$PORT/v1/chat/completions"
-    echo "model  = $NAME"
-    echo "budget = $BUDGET"
-    echo "# Of the answers; Choose the language of the Plugins menu changes it for a user"
-    echo "language = $SPEAK"
+
+    if [ "$SPOKEN" = - ]
+    then
+      echo "url    = http://127.0.0.1:$PORT/v1/chat/completions"
+      echo "model  = $NAME"
+      echo "budget = $BUDGET"
+    else
+      for CODE in $(printf '%s' "$SPOKEN" | tr ',' ' ')
+      do
+        echo
+        echo "[$SHORT-$CODE]"
+        echo "url      = http://127.0.0.1:$PORT/v1/chat/completions"
+        echo "model    = $NAME"
+        echo "budget   = $BUDGET"
+        echo "language = $CODE"
+      done
+    fi
   } > "$DROP/$ENGINE"
 fi
 
 {
   echo "model $NAME"
   echo "port $PORT"
-  [ -n "$DROP" ] && echo "language $SPEAK"
   echo "server $SERVER"
   echo "unit $SERVICE"
   [ -n "$DROP" ] && echo "engine $DROP/$ENGINE"
@@ -618,7 +592,7 @@ Say "$NAME answers on http://127.0.0.1:$PORT/v1/chat/completions"
 
 if [ -n "$DROP" ]
 then
-  Say "the plugin takes it as the engine local of $DROP/$ENGINE: Arrakis of the Plugins menu of TurboJedi"
+  Say "the plugin offers it as $ENGINES of $DROP/$ENGINE: Choose the model of the Plugins menu of TurboJedi"
 else
   Say "for TurboJedi of a server: ssh -R $PORT:127.0.0.1:$PORT server, and there in arrakis.conf"
   Say "  url = http://127.0.0.1:$PORT/v1/chat/completions"

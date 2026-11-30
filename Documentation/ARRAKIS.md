@@ -41,7 +41,7 @@ model    = qwen2.5-1.5b-instruct
 format   = openai
 # a token for a service that wants one: chmod 600 the file then
 key      = ...
-# of the answers, the one of the locale without it; Choose the language of the Plugins menu goes over both
+# of the answers, the one of the locale without it
 language = ru
 # characters of entries a request takes, the newest kept, 2000 at least
 budget   = 12000
@@ -63,13 +63,6 @@ model of your own: `record` keeps what a large model has answered on your journa
 written only when it is a file of the user alone, not a link. Under `sudo`, `prompt` and `record` of your own file
 are left out, and the console tells so: root reads and writes no path a user names, give them in
 `/etc/turbojedi/arrakis.conf` then.
-
-`language` is a code of ISO 639, `ru` or `en`; without it the one of the locale, which on a server is mostly `C` or
-`en_US`, English. Choose the language of the Plugins menu changes it for you alone, over the files and the locale,
-for every engine: it is kept in `~/.config/turbojedi/arrakis-language.txt`, and its first item, As the settings tell,
-gives back the one of the files or the locale. The models of Arrakis are taught and measured in Russian and English;
-another language is offered as well, a large model of a service speaks it, a small one may answer worse. Status tells
-the language and where it comes from.
 
 ### Several models
 
@@ -155,19 +148,20 @@ the models, `manifest.json` beside them on [Hugging Face](https://huggingface.co
 best one the free memory carries; a model taught on other instructions than the ones of the installed plugin is not
 offered. It takes llama-server of the system, on macOS of Homebrew, else the release of llama.cpp the models are
 evaluated with, checks every file it downloads by its sha256, runs the model as a service on 127.0.0.1 and writes
-`arrakis.d/50-local.conf`, the engine `local`, with the language of the answers it asks, the one of the locale
-offered (`ru` and `en` the model is measured in, another one is taken with a word that it is not); `arrakis.conf`
-stays as it is. Last, it asks the model once.
+`arrakis.d/50-local.conf`: an engine for each language the model answers in, as `languages` of its manifest tells,
+`qwen35-08b-ru` and `qwen35-08b-en`, each with its `language`, so Choose the model of the Plugins menu chooses the
+language as well and keeps it with the model; without `languages`, one engine, `local`, of the language of the
+settings. `arrakis.conf` stays as it is. Last, it asks the model once.
 
-| Run | Files | Service | Engine |
+| Run | Files | Service | Engines |
 |---|---|---|---|
 | as root | `/opt/arrakis` | `arrakis-llama.service`, a user of its own (`DynamicUser`) | `/etc/turbojedi/arrakis.d/50-local.conf` |
 | as a user | `~/.local/share/arrakis` | `arrakis-llama.service` of `systemd --user` | `~/.config/turbojedi/arrakis.d/50-local.conf` |
 | on macOS | `~/.local/share/arrakis` | the launch agent `me.burnaway.arrakis` | none, for a server over `ssh -R` as below |
 
-`sh -s -- --yes` asks nothing, `--model NAME` takes that model of the manifest, `--language CODE` the language
-(without it and with `--yes` the one of the locale, else `en`), `--dry-run` tells the plan and does nothing, `--remove` takes away all it has set up, as `installed.txt` of its files tells. Run again, it takes another
-model and keeps the port, the language and the rest. A service of a user runs while the user is logged in, `loginctl enable-linger`
+`sh -s -- --yes` asks nothing, `--model NAME` takes that model of the manifest, `--dry-run` tells the plan and does
+nothing, `--remove` takes away all it has set up, as `installed.txt` of its files tells. Run again, it takes another
+model and keeps the port and the rest. A service of a user runs while the user is logged in, `loginctl enable-linger`
 keeps it after. The models are taught by Dmitry Teplitsky ([icelord75](https://github.com/icelord75), ice@icelord.net), of Qwen3.5 and Gemma 4 (Apache 2.0) on
 journals and on Loghub (CC BY 4.0): questions about the models, how they are taught and how well they answer, go to him.
 

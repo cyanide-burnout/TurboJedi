@@ -23,8 +23,7 @@
 --   record   = /var/tmp/arrakis.jsonl
 --
 -- format is openai or anthropic, which /v1/messages in the url tells as well; key a token for a service that wants one,
--- chmod 600 the file then; language of the answers, the one of the locale without it, Choose the language of the
--- Plugins menu over both (kept in ~/.config/turbojedi/arrakis-language.txt); budget characters of entries a
+-- chmod 600 the file then; language of the answers, the one of the locale without it; budget characters of entries a
 -- request takes at most, 2000 at least; timeout seconds a request may take, 0 for no limit; tokens of an answer at most, the service
 -- decides without it (2048 for Anthropic, which wants it said). prompt is a file of instructions instead of the ones
 -- built in, {language} there the language of the answers: a model taught on instructions of its own gets them. record
@@ -77,7 +76,6 @@ if #settings.engines > 1 then
   turbojedi.on('menu', 'Choose the model', function() settings.chosen(true) end)
 end
 
-turbojedi.on('menu', 'Choose the language', settings.choose)
 turbojedi.on('menu', 'Explain the errors of the window', menu.errors)
 turbojedi.on('menu', 'Status', menu.status)
 
