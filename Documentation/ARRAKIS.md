@@ -88,8 +88,8 @@ budget = 12000
 ```
 
 The first request of a run asks which one, the one chosen the last time offered first (it is kept in
-`~/.config/turbojedi/arrakis-chosen.txt`); Choose the model of arrakis, first in the Plugins menu, changes it, and
-Status shows the one chosen. A job keeps the engine it has started with, its title names it, `Arrakis 2 (claude): ...`:
+`~/.config/turbojedi/arrakis-model.conf`, `model = name`); Choose the model of arrakis, first in the Plugins menu,
+changes it, and Status shows the one chosen. A job keeps the engine it has started with, its title names it, `Arrakis 2 (claude): ...`:
 the questions about an answer go where the answer has come from, so conversations with different models go on side by
 side. A section of the same name in `~/.config/turbojedi/arrakis.conf` is over the one of
 `/etc/turbojedi/arrakis.conf` key by key, so a user adds a model of their own next to the ones of root, or changes one

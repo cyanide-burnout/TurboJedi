@@ -35,7 +35,7 @@
 -- Several engines, a large model of a service and a small one of one's own: [name] starts the lines of one, the lines
 -- before the first [name] are of every engine, and a section of the same name in a file after is over the one before,
 -- key by key. Of several, the first request of a run asks which one, the one chosen the last time offered first (kept in
--- ~/.config/turbojedi/arrakis-chosen.txt), and Choose the model of the Plugins menu changes it; a job keeps the engine it
+-- ~/.config/turbojedi/arrakis-model.conf), and Choose the model of the Plugins menu changes it; a job keeps the engine it
 -- has started with, its questions go there.
 --
 -- An answer comes with a line for a question under it, and Enter on an answer or a question in the lines of its watch

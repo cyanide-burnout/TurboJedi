@@ -201,9 +201,9 @@ M.engines = (not M.failure) and engines or nil
 
 -- An address another than this machine a user has said yes to is kept in arrakis-trusted.txt among the settings of
 -- TurboJedi, a url a line, until it changes; under sudo the file of the user of sudo, whose arrakis.conf tells the url.
--- The engine chosen of several is kept in arrakis-chosen.txt, the first one offered the next time
+-- The engine chosen of several is kept in arrakis-model.conf as model = name, the first one offered the next time
 local TRUSTED = 'arrakis-trusted.txt'
-local CHOSEN  = 'arrakis-chosen.txt'
+local CHOSEN  = 'arrakis-model.conf'
 
 for _, settings in ipairs(M.engines or { }) do
   if not settings.trusted then
@@ -229,7 +229,7 @@ function M.chosen(again)
   if #engines == 1 then return engines[1] end
   if current and not again then return current end
 
-  local last    = current and current.name or (turbojedi.settings(CHOSEN) or ''):match('^%s*(.-)%s*$')
+  local last    = current and current.name or (turbojedi.settings(CHOSEN) or ''):match('^%s*model%s*=%s*(.-)%s*$')
   local names   = { }
   local initial = 1
 
@@ -244,7 +244,7 @@ function M.chosen(again)
   current = engines[index]
 
   if current.name ~= last then
-    local kept, reason = turbojedi.settings(CHOSEN, current.name .. '\n')
+    local kept, reason = turbojedi.settings(CHOSEN, 'model = ' .. current.name .. '\n')
     if not kept then turbojedi.log(('the choice is not kept: %s'):format(tostring(reason)), { problem = true }) end
   end
 
