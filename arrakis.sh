@@ -90,6 +90,13 @@ Hash()
   fi
 }
 
+# A text of XML, of a property list
+
+Markup()
+{
+  printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+}
+
 # A file of the network with a resume of what has come before, checked by its sha256 and moved into place
 
 Fetch()
@@ -424,8 +431,9 @@ done
 
 # The service: on 127.0.0.1 alone, the chat template without thinking when the model is taught so
 
-ARGUMENTS="-m $BASE/models/$NAME.gguf --host 127.0.0.1 --port $PORT -c $CONTEXT -t $CORES --jinja --alias $NAME --no-webui"
-[ "$THINKING" = false ] && KWARGS='{"enable_thinking":false}' || KWARGS=
+# The command of the service as the arguments of the shell, each one whole: a path may hold blanks
+set -- "$SERVER" -m "$BASE/models/$NAME.gguf" --host 127.0.0.1 --port "$PORT" -c "$CONTEXT" -t "$CORES" --jinja --alias "$NAME" --no-webui
+[ "$THINKING" = false ] && set -- "$@" --chat-template-kwargs '{"enable_thinking":false}'
 
 Stop
 mkdir -p "$(dirname "$SERVICE")"
@@ -453,7 +461,13 @@ then
     echo "After=network.target"
     echo
     echo "[Service]"
-    echo "ExecStart=$SERVER $ARGUMENTS${KWARGS:+ --chat-template-kwargs '$KWARGS'}"
+    printf 'ExecStart='
+    for ARGUMENT in "$@"
+    do
+      # A word of systemd: in quotes, its backslashes and quotes escaped, % and $ doubled
+      printf '"%s" ' "$(printf '%s' "$ARGUMENT" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/%/%%/g' -e 's/\$/$$/g')"
+    done
+    echo
     echo "Restart=on-failure"
     if [ "$(id -u)" -eq 0 ]
     then
@@ -480,16 +494,14 @@ else
     echo "  <key>Label</key><string>$LABEL</string>"
     echo '  <key>ProgramArguments</key>'
     echo '  <array>'
-    echo "    <string>$SERVER</string>"
-    for ARGUMENT in $ARGUMENTS
+    for ARGUMENT in "$@"
     do
-      echo "    <string>$ARGUMENT</string>"
+      echo "    <string>$(Markup "$ARGUMENT")</string>"
     done
-    [ -n "$KWARGS" ] && echo "    <string>--chat-template-kwargs</string><string>$KWARGS</string>"
     echo '  </array>'
     echo '  <key>RunAtLoad</key><true/>'
     echo '  <key>KeepAlive</key><true/>'
-    echo "  <key>StandardErrorPath</key><string>$BASE/llama-server.log</string>"
+    echo "  <key>StandardErrorPath</key><string>$(Markup "$BASE/llama-server.log")</string>"
     echo '</dict>'
     echo '</plist>'
   } > "$SERVICE"
