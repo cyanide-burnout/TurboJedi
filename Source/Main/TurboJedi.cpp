@@ -273,6 +273,7 @@ int main(int count, char* const* arguments)
   std::string clipboard;
   std::string path;
   std::string data;
+  std::string kept;
   std::string last;
   std::string screen;
   std::string update;
@@ -505,16 +506,19 @@ int main(int count, char* const* arguments)
   if (GetSudoPath(CONFIG_FOLDER, SCREEN_SETTINGS, runner, screen) &&
       GetSudoPath(CONFIG_FOLDER, UPDATE_SETTINGS, runner, update) &&
       GetSudoPath(CONFIG_FOLDER, "", runner, path) &&
-      GetSudoPath(DATA_FOLDER, "", runner, data))
+      GetSudoPath(DATA_FOLDER, "", runner, data) &&
+      GetSudoPath(STATE_FOLDER, "", runner, kept))
   {
     SetSettingsUser(runner);
-    SetSettingsDirectory(path, data);
+    SetSettingsDirectory(path, data, kept);
   }
   else
   {
     screen = GetConfigPath(SCREEN_SETTINGS);
     update = GetConfigPath(UPDATE_SETTINGS);
-    SetSettingsDirectory(GetConfigPath(""), GetHomePath("XDG_DATA_HOME", DATA_FOLDER, "", false));
+    SetSettingsDirectory(GetConfigPath(""),
+      GetHomePath("XDG_DATA_HOME", DATA_FOLDER, "", false),
+      GetHomePath("XDG_STATE_HOME", STATE_FOLDER, "", false));
   }
 
   // Plugins are run before the windows, their problems are told once the windows are up

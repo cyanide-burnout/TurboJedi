@@ -414,7 +414,7 @@ int GetUniversal(lua_State* state)
 }
 
 // settings(name, text, options): a file of the plugin among the ones TurboJedi writes by itself, ~/.config/turbojedi/name,
-// with { data = true } ~/.local/share/turbojedi/name, under sudo the one of the user of sudo, read and written as that
+// with { data = true } ~/.local/share/turbojedi/name, with { state = true } ~/.local/state/turbojedi/name, under sudo the one of the user of sudo, read and written as that
 // user. Without the text, its text or nil; with it, the file replaced whole, true or nil and why
 int Settings(lua_State* state)
 {
@@ -445,7 +445,7 @@ int Settings(lua_State* state)
     return Fail(state, "settings() takes a table of options after the text");
   }
 
-  path = GetFlag(state, 3, "data") ? GetDataPath(name) : GetSettingsPath(name);
+  path = GetFlag(state, 3, "data") ? GetDataPath(name) : (GetFlag(state, 3, "state") ? GetStatePath(name) : GetSettingsPath(name));
 
   if (lua_isnoneornil(state, 2))
   {
@@ -499,7 +499,7 @@ int Where(lua_State* state)
     return Fail(state, "where() takes a table of options after the name");
   }
 
-  path = GetFlag(state, 2, "data") ? GetDataPath(name) : GetSettingsPath(name);
+  path = GetFlag(state, 2, "data") ? GetDataPath(name) : (GetFlag(state, 2, "state") ? GetStatePath(name) : GetSettingsPath(name));
 
   if (path.empty()) lua_pushnil(state);
   else              lua_pushlstring(state, path.data(), path.size());

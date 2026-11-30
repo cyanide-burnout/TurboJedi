@@ -23,16 +23,23 @@ static gid_t gid;
 static std::vector<gid_t> groups;
 static std::string folder;
 static std::string data;
+static std::string kept;
 
-void SetSettingsDirectory(const std::string& directory, const std::string& share)
+void SetSettingsDirectory(const std::string& directory, const std::string& share, const std::string& state)
 {
   folder = directory;
   data   = share;
+  kept   = state;
 }
 
 std::string GetSettingsPath(const std::string& name)
 {
   return folder.empty() ? std::string() : folder + name;
+}
+
+std::string GetStatePath(const std::string& name)
+{
+  return kept.empty() ? std::string() : kept + name;
 }
 
 void SetSettingsUser(uid_t user)

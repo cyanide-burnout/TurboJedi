@@ -88,7 +88,7 @@ budget = 12000
 ```
 
 The first request of a run asks which one, the one chosen the last time offered first (it is kept in
-`~/.config/turbojedi/arrakis-model.conf`, `model = name`); Choose the model of arrakis, first in the Plugins menu,
+`~/.local/state/turbojedi/arrakis.conf`, `model = name`); Choose the model of arrakis, first in the Plugins menu,
 changes it, and Status shows the one chosen. A job keeps the engine it has started with, its title names it, `Arrakis 2 (claude): ...`:
 the questions about an answer go where the answer has come from, so conversations with different models go on side by
 side. A section of the same name in `~/.config/turbojedi/arrakis.conf` is over the one of
@@ -131,8 +131,10 @@ Any service of the API of OpenAI or of Anthropic does, on this machine or not:
 | OpenAI, Anthropic | `https://api.openai.com/v1/chat/completions`, `https://api.anthropic.com/v1/messages`, with `key` |
 
 An address that is not of this machine is asked about before the first request: the entries leave it then. A yes is
-kept in `~/.config/turbojedi/arrakis-trusted.txt`, under `sudo` the one of your home, a `url` a line, and holds while
-`url` stays the same; another `url` is asked about again, and deleting the line or the file forgets it. Without a file
+kept in `~/.local/state/turbojedi/arrakis.conf`, under `sudo` the one of your home, a line `trusted = url` each, and
+holds while `url` stays the same; another `url` is asked about again, and deleting the line forgets it. That file is
+what Arrakis remembers of you, the model chosen and these addresses; `arrakis.conf` of the settings, what it is told,
+it never writes. Without a file
 nothing leaves, which is what a contour of PCI DSS wants: put a local engine there or no file at all.
 
 ## A model of your own machine

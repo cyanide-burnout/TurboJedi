@@ -35,7 +35,7 @@
 -- Several engines, a large model of a service and a small one of one's own: [name] starts the lines of one, the lines
 -- before the first [name] are of every engine, and a section of the same name in a file after is over the one before,
 -- key by key. Of several, the first request of a run asks which one, the one chosen the last time offered first (kept in
--- ~/.config/turbojedi/arrakis-model.conf), and Choose the model of the Plugins menu changes it; a job keeps the engine it
+-- ~/.local/state/turbojedi/arrakis.conf), and Choose the model of the Plugins menu changes it; a job keeps the engine it
 -- has started with, its questions go there.
 --
 -- An answer comes with a line for a question under it, and Enter on an answer or a question in the lines of its watch
@@ -44,7 +44,8 @@
 -- request of a job and its answer only.
 --
 -- An address of another machine is asked about before the first request goes there, the entries leave the machine then;
--- a yes is kept in ~/.config/turbojedi/arrakis-trusted.txt, under sudo of the user of sudo, and holds while the url stays.
+-- a yes is kept in ~/.local/state/turbojedi/arrakis.conf as trusted = url, under sudo of the user of sudo, and holds
+-- while the url stays.
 -- JSON is lua-cjson of OpenResty, built into TurboJedi.
 --
 --   settings.lua            arrakis.conf, the engine chosen, the machines said yes to

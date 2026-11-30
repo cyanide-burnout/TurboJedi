@@ -199,17 +199,37 @@ local loaded, engines = pcall(load)
 M.failure = (not loaded) and engines or nil
 M.engines = (not M.failure) and engines or nil
 
--- An address another than this machine a user has said yes to is kept in arrakis-trusted.txt among the settings of
--- TurboJedi, a url a line, until it changes; under sudo the file of the user of sudo, whose arrakis.conf tells the url.
--- The engine chosen of several is kept in arrakis-model.conf as model = name, the first one offered the next time
-local TRUSTED = 'arrakis-trusted.txt'
-local CHOSEN  = 'arrakis-model.conf'
+-- What the plugin remembers of the user is arrakis.conf of the state of TurboJedi, ~/.local/state/turbojedi, under sudo
+-- the one of the user of sudo, whose arrakis.conf tells the engines: model = the engine chosen of several, the first one
+-- offered the next time, and trusted = an address of another machine the user has said yes to, a line each, until the
+-- url changes. A core without a directory of state, older than 0.21, would write it over arrakis.conf of the settings:
+-- nothing is kept then
+local STATE = 'arrakis.conf'
+local state = { trusted = { } }
+local where = turbojedi.where and turbojedi.where(STATE, { state = true })
+local kept  = where and (where ~= turbojedi.where(STATE))
+
+for line in (kept and turbojedi.settings(STATE, nil, { state = true }) or ''):gmatch('[^\n]+') do
+  local key, value = line:match('^%s*([%w_]+)%s*=%s*(.-)%s*$')
+  if key == 'model' then state.model = value end
+  if key == 'trusted' then state.trusted[#state.trusted + 1] = value end
+end
+
+-- The file anew with what it holds now; a file that cannot be written leaves it to this run
+local function keep(what)
+  if not kept then return end
+
+  local lines = { }
+  if state.model then lines[1] = 'model = ' .. state.model end
+  for _, url in ipairs(state.trusted) do lines[#lines + 1] = 'trusted = ' .. url end
+
+  local done, reason = turbojedi.settings(STATE, table.concat(lines, '\n') .. '\n', { state = true })
+  if not done then turbojedi.log(('%s is not kept: %s'):format(what, tostring(reason)), { problem = true }) end
+end
 
 for _, settings in ipairs(M.engines or { }) do
-  if not settings.trusted then
-    for line in (turbojedi.settings(TRUSTED) or ''):gmatch('[^\n]+') do
-      if line:match('^%s*(.-)%s*$') == settings.url then settings.trusted = true end
-    end
+  for _, url in ipairs(state.trusted) do
+    if url == settings.url then settings.trusted = true end
   end
 
   turbojedi.log(('%s: %s%s at %s, model %s, answers in %s%s%s%s'):format(settings.files,
@@ -229,7 +249,7 @@ function M.chosen(again)
   if #engines == 1 then return engines[1] end
   if current and not again then return current end
 
-  local last    = current and current.name or (turbojedi.settings(CHOSEN) or ''):match('^%s*model%s*=%s*(.-)%s*$')
+  local last    = current and current.name or state.model
   local names   = { }
   local initial = 1
 
@@ -243,9 +263,9 @@ function M.chosen(again)
 
   current = engines[index]
 
-  if current.name ~= last then
-    local kept, reason = turbojedi.settings(CHOSEN, 'model = ' .. current.name .. '\n')
-    if not kept then turbojedi.log(('the choice is not kept: %s'):format(tostring(reason)), { problem = true }) end
+  if current.name ~= state.model then
+    state.model = current.name
+    keep('the choice')
   end
 
   return current
@@ -258,10 +278,8 @@ function M.trust(settings)
   if not turbojedi.confirm(('The entries go to %s, another machine. Send them?'):format(settings.host)) then return false end
 
   settings.trusted = true
-
-  -- A file that cannot be written leaves it to this run
-  local kept, reason = turbojedi.settings(TRUSTED, (turbojedi.settings(TRUSTED) or '') .. settings.url .. '\n')
-  if not kept then turbojedi.log(('the answer is not kept: %s'):format(tostring(reason)), { problem = true }) end
+  state.trusted[#state.trusted + 1] = settings.url
+  keep('the answer')
   return true
 end
 
