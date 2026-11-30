@@ -9,7 +9,8 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis.sh | sh
 #
-# Options after `sh -s --`: --yes asks nothing, --model NAME takes that model of the manifest, --dry-run tells what
+# Options after `sh -s --`: --yes asks nothing, --model NAME takes that model of the manifest, --language CODE the
+# language of the answers (ISO 639, as ru or en; without it the one of the locale, else en), --dry-run tells what
 # would be done and does nothing, --remove takes away all it has set up. Run as root it serves every user of the
 # machine (/opt/arrakis, a unit of systemd, /etc/turbojedi/arrakis.d), as a user that user alone (~/.local/share/arrakis,
 # a unit of systemd --user, ~/.config/turbojedi/arrakis.d). Run again, it takes a new model of the manifest and keeps
@@ -45,6 +46,7 @@ LABEL=me.burnaway.arrakis
 
 YES=
 MODEL=
+SPEAK=
 DRY=
 REMOVE=
 
@@ -117,9 +119,10 @@ do
   case "$1" in
     --yes|-y)  YES=1 ;;
     --model)   [ $# -gt 1 ] || Fail "--model takes the name of a model"; MODEL=$2; shift ;;
+    --language) [ $# -gt 1 ] || Fail "--language takes a code, as ru or en"; SPEAK=$2; shift ;;
     --dry-run) DRY=1 ;;
     --remove)  REMOVE=1 ;;
-    *)         Fail "unknown option $1: --yes, --model NAME, --dry-run or --remove" ;;
+    *)         Fail "unknown option $1: --yes, --model NAME, --language CODE, --dry-run or --remove" ;;
   esac
   shift
 done
@@ -162,7 +165,7 @@ esac
 
 STATE=$BASE/installed.txt
 
-# What a run before has set up: model NAME, port N, server PATH, unit PATH, engine PATH, a line each
+# What a run before has set up: model NAME, port N, language CODE, server PATH, unit PATH, engine PATH, a line each
 
 Recall()
 {
@@ -252,11 +255,11 @@ then
 fi
 
 # The models of the manifest, a line each: name, url, sha256, size, memory, free, grade, context, thinking, budget,
-# instructions, license; it is plain JSON of a script, one object a model
+# instructions, license, languages as ru,en; it is plain JSON of a script, one object a model, taken as one line: awk
+# of macOS splits a record of another RS at its line breaks
 
 LIST=$(curl -fsSL --retry 3 "$MANIFEST") || Fail "the manifest $MANIFEST cannot be read"
-LIST=$(printf '%s\n' "$LIST" | awk '
-  BEGIN { RS = "\001" }
+LIST=$(printf '%s\n' "$LIST" | tr -d '\r\n' | awk '
   function get(text, key,    value)
   {
     if (!match(text, "\"" key "\"[ \t\r\n]*:[ \t\r\n]*")) return "-"
@@ -267,6 +270,14 @@ LIST=$(printf '%s\n' "$LIST" | awk '
     gsub(/[ \t]/, "", value)
     return value
   }
+  function list(text, key,    value)
+  {
+    if (!match(text, "\"" key "\"[ \t\r\n]*:[ \t\r\n]*\\[[^]]*\\]")) return "-"
+    value = substr(text, RSTART, RLENGTH)
+    sub(/^[^[]*\[/, "", value)
+    gsub(/[]" \t\r\n]/, "", value)
+    return (value == "") ? "-" : value
+  }
   {
     count = split($0, parts, "}")
     for (index_ = 1; index_ <= count; index_ ++)
@@ -275,7 +286,7 @@ LIST=$(printf '%s\n' "$LIST" | awk '
       text = parts[index_]
       print get(text, "name"), get(text, "url"), get(text, "sha256"), get(text, "size"), get(text, "memory"), get(text, "free"),
             get(text, "grade"), get(text, "context"), get(text, "thinking"), get(text, "budget"), get(text, "instructions"),
-            get(text, "license")
+            get(text, "license"), list(text, "languages")
     }
   }')
 
@@ -298,7 +309,7 @@ NUMBER=0
 CHOSEN=
 FITTING=
 
-while read -r NAME URL SHA SIZE MEMORY NEED GRADE CONTEXT THINKING BUDGET TAUGHT LICENSE
+while read -r NAME URL SHA SIZE MEMORY NEED GRADE CONTEXT THINKING BUDGET TAUGHT LICENSE SPOKEN
 do
   NUMBER=$((NUMBER + 1))
   NOTE=
@@ -344,7 +355,7 @@ LINE=$(printf '%s\n' "$LIST" | awk -v name="$CHOSEN" '$1 == name')
 set -- $LINE
 NAME=$1 URL=$2 SHA=$3 SIZE=$4 MEMORY=$5 NEED=$6 GRADE=$7 CONTEXT=$8 THINKING=$9
 shift 9
-BUDGET=$1 TAUGHT=$2
+BUDGET=$1 TAUGHT=$2 SPOKEN=$4
 
 if [ -n "$PLUGIN" ] && [ "$TAUGHT" != "$INSTRUCTIONS" ]
 then
@@ -352,6 +363,52 @@ then
 fi
 
 [ "$NEED" -le "$SPARE" ] || Say "$NAME needs $NEED MB of free memory, $SPARE MB are: it may swap or be killed"
+
+# The language of the answers, for the file of arrakis.d: --language, the one of a run before, else the one of the
+# locale, ru of ru_RU.UTF-8, en of C or POSIX; the model is measured in the languages of the manifest, another one is
+# taken with a word
+
+Speaks()
+{
+  case ",$SPOKEN," in
+    *",$1,"*) return 0 ;;
+  esac
+  return 1
+}
+
+if [ -n "$DROP" ]
+then
+  if [ -z "$SPEAK" ]
+  then
+    SPEAK=$(Recall language)
+    LOCALE=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
+    case "$LOCALE" in
+      [a-z][a-z]|[a-z][a-z][a-z]|[a-z][a-z]_*|[a-z][a-z][a-z]_*) SPEAK=${SPEAK:-${LOCALE%%_*}} ;;
+    esac
+    SPEAK=${SPEAK:-en}
+
+    if [ -z "$YES" ] && Terminal
+    then
+      printf 'The language of the answers, a code of ISO 639, %s measured [%s]: ' "$( [ "$SPOKEN" = - ] && echo 'none' || echo "$SPOKEN")" "$SPEAK" > /dev/tty
+      read -r ANSWER < /dev/tty || ANSWER=
+      SPEAK=${ANSWER:-$SPEAK}
+    fi
+  fi
+
+  SPEAK=$(printf '%s' "$SPEAK" | tr 'A-Z' 'a-z')
+
+  case "$SPEAK" in
+    [a-z][a-z]|[a-z][a-z][a-z]) ;;
+    *) Fail "$SPEAK is no code of a language: two or three letters, as ru or en" ;;
+  esac
+
+  if Speaks "$SPEAK"
+  then
+    TOLD="$SPEAK, $NAME is measured in it"
+  else
+    TOLD="$SPEAK, $NAME is not measured in it and may answer worse"
+  fi
+fi
 
 # llama-server: one of the system, Homebrew on macOS, else the release of llama.cpp the models are evaluated with
 
@@ -398,6 +455,7 @@ echo "  model        $NAME, grade $GRADE, $((SIZE / 1048576)) MB into $BASE/mode
 echo "  server       $HOW"
 echo "  service      $SERVICE, llama-server on 127.0.0.1:$PORT, $CORES threads, context $CONTEXT"
 [ -n "$DROP" ] && echo "  plugin       $DROP/$ENGINE, the engine local of Arrakis"
+[ -n "$DROP" ] && echo "  language     $TOLD"
 echo "  record       $STATE, for arrakis.sh --remove"
 echo
 
@@ -519,12 +577,15 @@ then
     echo "url    = http://127.0.0.1:$PORT/v1/chat/completions"
     echo "model  = $NAME"
     echo "budget = $BUDGET"
+    echo "# Of the answers; Choose the language of the Plugins menu changes it for a user"
+    echo "language = $SPEAK"
   } > "$DROP/$ENGINE"
 fi
 
 {
   echo "model $NAME"
   echo "port $PORT"
+  [ -n "$DROP" ] && echo "language $SPEAK"
   echo "server $SERVER"
   echo "unit $SERVICE"
   [ -n "$DROP" ] && echo "engine $DROP/$ENGINE"
