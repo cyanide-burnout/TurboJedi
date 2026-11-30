@@ -102,6 +102,19 @@ sudo pacman -U turbojedi-<version>-1-x86_64.pkg.tar.zst
 
 Alpine has no systemd, so there is no journal to show. Elsewhere TurboJedi builds from the sources.
 
+### A model of Arrakis
+
+A small model taught to explain journals runs on the machine itself, the entries going nowhere else. The script takes
+the best one the free memory carries, of 0.5 to 5 GB, sets up llama-server as a service and tells the plugin where it is:
+
+```
+curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis.sh | sh
+```
+
+Run as root it serves every user, as a user that user alone; it asks before it does anything, `sh -s -- --yes` asks
+nothing, `--model NAME` takes another model, `--dry-run` tells the plan, `--remove` takes it all away. The models and
+the rest are in [ARRAKIS.md](Documentation/ARRAKIS.md#a-model-of-your-own-machine).
+
 ## Building
 
 ```

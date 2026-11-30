@@ -135,6 +135,32 @@ kept in `~/.config/turbojedi/arrakis-trusted.txt`, under `sudo` the one of your 
 `url` stays the same; another `url` is asked about again, and deleting the line or the file forgets it. Without a file
 nothing leaves, which is what a contour of PCI DSS wants: put a local engine there or no file at all.
 
+## A model of your own machine
+
+`arrakis.sh` beside `install.sh` sets up a model taught to explain journals, so that nothing leaves the machine:
+
+```
+curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis.sh | sh
+```
+
+It looks at the machine (the memory and what of it is free, the cores, a GPU of Vulkan or NVIDIA), reads the list of
+the models, `manifest.json` beside them on [Hugging Face](https://huggingface.co/icelord-rus/arrakis), and offers the
+best one the free memory carries; a model taught on other instructions than the ones of the installed plugin is not
+offered. It takes llama-server of the system, on macOS of Homebrew, else the release of llama.cpp the models are
+evaluated with, checks every file it downloads by its sha256, runs the model as a service on 127.0.0.1 and writes
+`arrakis.d/50-local.conf`, the engine `local`; `arrakis.conf` stays as it is. Last, it asks the model once.
+
+| Run | Files | Service | Engine |
+|---|---|---|---|
+| as root | `/opt/arrakis` | `arrakis-llama.service`, a user of its own (`DynamicUser`) | `/etc/turbojedi/arrakis.d/50-local.conf` |
+| as a user | `~/.local/share/arrakis` | `arrakis-llama.service` of `systemd --user` | `~/.config/turbojedi/arrakis.d/50-local.conf` |
+| on macOS | `~/.local/share/arrakis` | the launch agent `me.burnaway.arrakis` | none, for a server over `ssh -R` as below |
+
+`sh -s -- --yes` asks nothing, `--model NAME` takes that model of the manifest, `--dry-run` tells the plan and does
+nothing, `--remove` takes away all it has set up, as `installed.txt` of its files tells. Run again, it takes another
+model and keeps the port and the rest. A service of a user runs while the user is logged in, `loginctl enable-linger`
+keeps it after. The models are of Qwen3.5 and Gemma 4 (Apache 2.0), taught on journals and on Loghub.
+
 ## The model of your Mac
 
 macOS 26 has a language model on the device and `fm serve` that serves it with
