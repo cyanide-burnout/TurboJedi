@@ -105,7 +105,7 @@ Alpine has no systemd, so there is no journal to show. Elsewhere TurboJedi build
 ### A model of Arrakis
 
 A small model taught to explain journals runs on the machine itself, the entries going nowhere else. The models are
-taught by Dmitry Teplitsky (ice@icelord.net) and given out on [Hugging Face](https://huggingface.co/icelord-rus/arrakis),
+taught by Dmitry Teplitsky ([icelord75](https://github.com/icelord75), ice@icelord.net) and given out on [Hugging Face](https://huggingface.co/icelord-rus/arrakis),
 of Qwen3.5 and Gemma 4 (Apache 2.0) taught on journals and on Loghub (CC BY 4.0): questions about the models go to him.
 The script takes
 the best one the free memory carries, of 0.5 to 5 GB, sets up llama-server as a service and tells the plugin where it is:

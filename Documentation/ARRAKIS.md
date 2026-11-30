@@ -159,7 +159,7 @@ evaluated with, checks every file it downloads by its sha256, runs the model as 
 `sh -s -- --yes` asks nothing, `--model NAME` takes that model of the manifest, `--dry-run` tells the plan and does
 nothing, `--remove` takes away all it has set up, as `installed.txt` of its files tells. Run again, it takes another
 model and keeps the port and the rest. A service of a user runs while the user is logged in, `loginctl enable-linger`
-keeps it after. The models are taught by Dmitry Teplitsky (ice@icelord.net), of Qwen3.5 and Gemma 4 (Apache 2.0) on
+keeps it after. The models are taught by Dmitry Teplitsky ([icelord75](https://github.com/icelord75), ice@icelord.net), of Qwen3.5 and Gemma 4 (Apache 2.0) on
 journals and on Loghub (CC BY 4.0): questions about the models, how they are taught and how well they answer, go to him.
 
 ## The model of your Mac
