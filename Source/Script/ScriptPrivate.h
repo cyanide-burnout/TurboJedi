@@ -53,6 +53,7 @@ extern "C" int luaopen_lsqlite3(lua_State* state);
 #include <errno.h>
 #include <limits.h>
 #include <dirent.h>
+#include <fnmatch.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -201,6 +202,7 @@ int GetUniversal(lua_State* state);
 int Settings(lua_State* state);
 int GetSudoUser(lua_State* state);
 int Where(lua_State* state);
+int ListFiles(lua_State* state);
 int FormatDate(lua_State* state);
 int AddJournalWatch(lua_State* state);
 int FollowWatch(lua_State* state);

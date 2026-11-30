@@ -17,9 +17,19 @@ local LANGUAGES = { en = 'English', ru = 'Russian', uk = 'Ukrainian', de = 'Germ
                     it = 'Italian', pt = 'Portuguese', pl = 'Polish', nl = 'Dutch', cs = 'Czech', sv = 'Swedish',
                     tr = 'Turkish', ja = 'Japanese', zh = 'Chinese', ko = 'Korean', he = 'Hebrew', ar = 'Arabic' }
 
--- The settings of a file over the ones there are: the lines before a [name] for every engine, the ones after it of the
--- engine of that name; false when there is no file
-local function read(path, found)
+-- A section of that name, made at its first mention: the engines are offered in that order
+local function section(found, name, path)
+  if not found.sections[name] then
+    found.sections[name] = { }
+    found.order[#found.order + 1] = name
+  end
+  found.where[name] = path
+  return found.sections[name]
+end
+
+-- The settings of a file over the ones there are: the lines before a [name] for every engine, or of the engine of the
+-- file for one of arrakis.d, the ones after it of the engine of that name; false when there is no file
+local function read(path, found, own)
   local file = io.open(path)
   if not file then return false end
 
@@ -29,13 +39,15 @@ local function read(path, found)
     local name = line:match('^%s*%[%s*(.-)%s*%]%s*$')
 
     if name then
-      if not found.sections[name] then
-        found.sections[name] = { }
-        found.order[#found.order + 1] = name
-      end
-      into = found.sections[name]
+      own  = nil
+      into = section(found, name, path)
     else
       local key, value = line:match('^%s*([%w_]+)%s*=%s*(.-)%s*$')
+      if key and own then
+        -- The engine of the file has a line of its own
+        into = section(found, own, path)
+        own  = nil
+      end
       if key then into[key] = value end
     end
   end
@@ -44,8 +56,15 @@ local function read(path, found)
   return true
 end
 
--- One engine: the settings of every engine with the ones of its section over them, checked; name is nil without sections
-local function engine(common, section, name, files, user)
+-- The engine of a file of arrakis.d that tells no [name]: 50-local.conf is local, the number only orders the files
+local function named(file)
+  local stem = file:gsub('%.conf$', '')
+  return stem:match('^%d+[-_](.+)$') or stem
+end
+
+-- One engine: the settings of every engine with the ones of its section over them, checked; name is nil without sections,
+-- where the files it is of
+local function engine(common, section, name, files, where)
   local settings = { }
 
   for key, value in pairs(common) do settings[key] = value end
@@ -72,8 +91,8 @@ local function engine(common, section, name, files, user)
   if (not settings.url) or (not settings.url:match('^https?://')) or
      ((settings.format ~= 'openai') and (settings.format ~= 'anthropic')) or
      ((settings.format == 'anthropic') and (not settings.model)) then
-    error(('%s or %s%s needs url of http or https, format of openai or anthropic, and model for anthropic'):format(M.SYSTEM,
-      user, name and (', [' .. name .. '] there,') or ''))
+    error(('%s%s needs url of http or https, format of openai or anthropic, and model for anthropic'):format(where,
+      name and (', the engine ' .. name .. ' there,') or ''))
   end
 
   -- The language of the answers, of the locale when not said: ru of ru_RU.UTF-8, en of C.UTF-8 and POSIX
@@ -88,33 +107,57 @@ local function engine(common, section, name, files, user)
   return settings
 end
 
--- The engines of the files, one without sections, or nil when there is no file
+-- The engines of the files, or nil when there is no file. Each place in turn, the system first: its arrakis.conf, then
+-- the files of its arrakis.d in the order of their names, the numbers before them tell it; an installer drops a file of
+-- its own there and takes it away again, arrakis.conf of the user is not touched. The lines of arrakis.conf before a
+-- [name] are of every engine, and one engine of their own when no arrakis.conf has a [name]
 local function load()
-  local home  = os.getenv('XDG_CONFIG_HOME') or ((os.getenv('HOME') or '') .. '/.config')
-  local user  = home .. '/turbojedi/arrakis.conf'
-  local found = { common = { }, sections = { }, order = { } }
-  local sudo  = turbojedi.sudo and turbojedi.sudo()
-  local paths = { M.SYSTEM, user }
-  local used  = { }
+  local home      = os.getenv('XDG_CONFIG_HOME') or ((os.getenv('HOME') or '') .. '/.config')
+  local user      = home .. '/turbojedi/arrakis.conf'
+  local found     = { common = { }, sections = { }, order = { }, where = { } }
+  local sudo      = turbojedi.sudo and turbojedi.sudo()
+  local places    = { M.SYSTEM, user }
+  local files     = { }
+  local used      = { }
+  local sectioned = false  -- An arrakis.conf with a [name]: its lines before are of every engine only
 
   if sudo then
     -- The user who has run sudo, not root, has set up the engine
     user = sudo.home .. '/.config/turbojedi/arrakis.conf'
-    paths[#paths + 1] = user
+    places[#places + 1] = user
   end
 
-  for index, path in ipairs(paths) do
-    local values = { common = { }, sections = { }, order = { } }
+  for index, place in ipairs(places) do
+    local folder = place:gsub('%.conf$', '.d')
+    local names, reason = { }, nil
 
-    if read(path, values) then
-      used[#used + 1] = path
+    if turbojedi.list then names, reason = turbojedi.list(folder, '*.conf') end
+
+    files[#files + 1] = { path = place, foreign = sudo and (index == 3) }
+
+    if not names then
+      -- One that cannot be read leaves out its files, not the engines of the others
+      turbojedi.log(reason, { problem = true })
+    end
+
+    for _, name in ipairs(names or { }) do
+      files[#files + 1] = { path = folder .. '/' .. name, own = named(name), foreign = sudo and (index == 3) }
+    end
+  end
+
+  for _, file in ipairs(files) do
+    local values = { common = { }, sections = { }, order = { }, where = { } }
+
+    if read(file.path, values, file.own) then
+      used[#used + 1] = file.path
+      sectioned = sectioned or ((not file.own) and (#values.order > 0))
 
       -- A section of the same name in a file after is over the one before, key by key, as the lines of every engine
       local function over(into, from)
         for key, value in pairs(from) do
-          if sudo and (index == 3) and ((key == 'prompt') or (key == 'record')) then
+          if file.foreign and ((key == 'prompt') or (key == 'record')) then
             -- Root reads and writes no path a user names: /etc/turbojedi/arrakis.conf or the one of root tell them
-            turbojedi.log(('%s of %s is left out under sudo: a path for root goes to %s'):format(key, path, M.SYSTEM), { problem = true })
+            turbojedi.log(('%s of %s is left out under sudo: a path for root goes to %s'):format(key, file.path, M.SYSTEM), { problem = true })
           else
             into[key] = value
           end
@@ -124,30 +167,27 @@ local function load()
       over(found.common, values.common)
 
       for _, name in ipairs(values.order) do
-        if not found.sections[name] then
-          found.sections[name] = { }
-          found.order[#found.order + 1] = name
-        end
-        over(found.sections[name], values.sections[name])
+        over(section(found, name, file.path), values.sections[name])
       end
     end
   end
 
   if #used == 0 then
     -- Not set up: nothing is offered, nothing is sent anywhere
-    turbojedi.log('no ' .. table.concat(paths, ', ') .. ': nothing to offer, nothing sent anywhere')
+    turbojedi.log('no ' .. table.concat(places, ', ') .. ' or files of arrakis.d: nothing to offer, nothing sent anywhere')
     return nil
   end
 
-  local files   = table.concat(used, ', ')
   local engines = { }
+  local paths   = table.concat(used, ', ')
 
-  if #found.order == 0 then
-    engines[1] = engine(found.common, nil, nil, files, user)
+  if (#found.order == 0) or ((not sectioned) and found.common.url) then
+    -- The engine of arrakis.conf without sections, the first one; named after its file beside the ones of arrakis.d
+    engines[1] = engine(found.common, nil, (#found.order > 0) and 'arrakis' or nil, paths, M.SYSTEM .. ' or ' .. user)
   end
 
   for _, name in ipairs(found.order) do
-    engines[#engines + 1] = engine(found.common, found.sections[name], name, files, user)
+    engines[#engines + 1] = engine(found.common, found.sections[name], name, paths, found.where[name])
   end
 
   return engines

@@ -290,6 +290,7 @@ static const luaL_Reg functions[] =
   { "sudo",            Call<GetSudoUser,     PHASE_ANY>    },
   { "settings",        Call<Settings,        PHASE_ANY>    },
   { "where",           Call<Where,           PHASE_ANY>    },
+  { "list",            Call<ListFiles,       PHASE_ANY>    },
   { "resource",        Call<GetResource,     PHASE_ANY>    },
   { "date",            Call<FormatDate,      PHASE_ANY>    },
   { "poll",            Call<AddWatch,        PHASE_WATCH>  },

@@ -95,6 +95,28 @@ side. A section of the same name in `~/.config/turbojedi/arrakis.conf` is over t
 `/etc/turbojedi/arrakis.conf` key by key, so a user adds a model of their own next to the ones of root, or changes one
 of them, without copying the file. Without a `[name]`, the file is one engine, as before.
 
+### arrakis.d
+
+An installer of a model, or a package, drops a file of its own beside `arrakis.conf` and takes it away again, without
+touching the file of the user: `/etc/turbojedi/arrakis.d/*.conf` for every user, `~/.config/turbojedi/arrakis.d/*.conf`
+for the user, and under `sudo` the one in the home of the user of sudo, as `arrakis.conf`. The files of a directory go
+in the order of their names: the number in front of a name orders them and the engines they offer, as with plugins.
+
+A file of `arrakis.d` is one engine named by the file, the number and `.conf` left out: `50-local.conf` is `local`.
+Its `[name]` names the engine otherwise, and a file can hold several, as `arrakis.conf` does.
+
+```
+# /etc/turbojedi/arrakis.d/50-local.conf
+url    = http://127.0.0.1:8080/v1/chat/completions
+budget = 12000
+```
+
+Each place in turn, the system first: its `arrakis.conf`, then its `arrakis.d`; an engine of the same name later is over
+the one before key by key, so `~/.config/turbojedi/arrakis.conf` changes an engine of `/etc/turbojedi/arrakis.d` as it
+changes one of `/etc/turbojedi/arrakis.conf`. The lines of `arrakis.conf` before the first `[name]` are of every engine,
+those of `arrakis.d` too. An `arrakis.conf` without a `[name]` that tells `url` stays an engine of its own, `arrakis`,
+offered first beside the ones of `arrakis.d`.
+
 ## Engines
 
 Any service of the API of OpenAI or of Anthropic does, on this machine or not:

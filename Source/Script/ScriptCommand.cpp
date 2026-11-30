@@ -507,6 +507,70 @@ int Where(lua_State* state)
   return 1;
 }
 
+// list(path, pattern): the names of the files of a directory, sorted, the ones a pattern of the shell takes when it is
+// given, *.conf for one; neither folders nor names beginning with a dot. Empty when there is no such directory, nil and
+// why when it cannot be read; for files of settings a package or an installer drops beside the one of the user
+int ListFiles(lua_State* state)
+{
+  int index;
+  DIR* folder;
+  std::string path;
+  std::string pattern;
+  struct dirent* item;
+  struct stat status;
+  std::vector<std::string> names;
+
+  if ((!GetString(state, 1, path)) ||
+      (path.empty()))
+  {
+    return Fail(state, "list() takes the path of a directory");
+  }
+
+  if ((!lua_isnoneornil(state, 2)) &&
+      (!GetString(state, 2, pattern)))
+  {
+    return Fail(state, "list() takes a pattern of the shell after the path, *.conf for one");
+  }
+
+  if ((folder = opendir(path.c_str())) == nullptr)
+  {
+    if (errno == ENOENT)
+    {
+      // Nothing dropped there
+      lua_createtable(state, 0, 0);
+      return 1;
+    }
+
+    lua_pushnil(state);
+    lua_pushfstring(state, "%s cannot be read, %s", path.c_str(), strerror(errno));
+    return 2;
+  }
+
+  while ((item = readdir(folder)) != nullptr)
+  {
+    if ((item->d_name[0] != '.') &&
+        ((pattern.empty()) || (fnmatch(pattern.c_str(), item->d_name, 0) == 0)) &&
+        (stat((path + "/" + item->d_name).c_str(), &status) == 0) &&
+        (S_ISREG(status.st_mode)))
+    {
+      // A file, or a link to one
+      names.push_back(item->d_name);
+    }
+  }
+
+  closedir(folder);
+  std::sort(names.begin(), names.end());
+  lua_createtable(state, (int)names.size(), 0);
+
+  for (index = 0; index < (int)names.size(); index ++)
+  {
+    lua_pushlstring(state, names[index].data(), names[index].size());
+    lua_rawseti(state, -2, index + 1);
+  }
+
+  return 1;
+}
+
 // sudo(): the user who has run TurboJedi as root by sudo, { name, uid, home }, nil otherwise; the system tells the home,
 // the passwd file or a directory service, for a plugin to read a file of settings of that user
 int GetSudoUser(lua_State* state)
