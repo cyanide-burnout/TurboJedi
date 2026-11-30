@@ -15,6 +15,10 @@ Language models work with it both ways:
   it in a conversation. Any service of the API of OpenAI or of Anthropic does: llama.cpp, Ollama, vLLM or the model of
   your Mac with nothing leaving your network, or OpenAI and Anthropic with a key. It can record what a large model answers on
   your journals, as training data for a small model of your own. See [ARRAKIS.md](Documentation/ARRAKIS.md)
+
+  **Arrakis has models of its own**, small ones taught to explain journals, of 0.5 to 5 GB, that run on the CPU of the
+  machine itself with nothing leaving it: one command picks the best one the memory carries and sets it up, see
+  [a model of your own machine](Documentation/ARRAKIS.md#a-model-of-your-own-machine)
 - **An agent asks TurboJedi.** `turbojedi-mcp.py`, a server of the Model Context Protocol, gives Claude Code, Codex or
   another agent the windows you have open, over SSH; the agent finds and points at entries on your screen, you act. See
   [MCP.md](Documentation/MCP.md)
@@ -61,8 +65,8 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
 - Arrakis, a client of LLMs: Explain this entry, Explain N marked entries or the errors of a window, Ask Arrakis about
   bookmarks; the answer in a window with a line for the next question, kept in a watch of F12 with the entries it names.
   A model of llama.cpp, Ollama or vLLM on your machine, or a service of OpenAI or Anthropic, several of them in one file
-  to compare; an address off the machine is asked about before the first request. See
-  [ARRAKIS.md](Documentation/ARRAKIS.md)
+  to compare; an address off the machine is asked about before the first request. Models of its own taught on journals,
+  set up by `arrakis.sh`, see [A model of Arrakis](#a-model-of-arrakis). See [ARRAKIS.md](Documentation/ARRAKIS.md)
 - AI agents: every instance offers its workspace on the system bus, and `turbojedi-mcp.py` gives it to an agent such
   as Claude Code or Codex over SSH. The agent points, the user acts; plugins may offer it methods of their own, a
   search or a watch the user follows. See [MCP.md](Documentation/MCP.md), the interface itself in
