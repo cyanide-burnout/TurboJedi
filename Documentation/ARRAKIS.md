@@ -179,7 +179,7 @@ other can be chosen with `--model NAME`. Every model answers in Russian and in E
 | `arrakis-l` | 16 GB and more | 9.7 GB | 5.3 GB | **9.48 / 9.52** | 15 tok/s | 1.5 s | 2% |
 | `arrakis-m` | 8 GB | 5.8 GB | 3.4 GB | 9.11 / 8.82 | 26 tok/s | 0.5 s | 3% |
 | `arrakis-s` | 4 GB | 3.0 GB | 1.3 GB | 9.00 / 8.90 | 33 tok/s | 0.9 s | 7% |
-| `arrakis-xs` | 2 GB | 1.6 GB | 0.5 GB | 8.20 / 7.26 | 56 tok/s | 0.4 s | 14% |
+| `arrakis-xs` | 2 GB | 1.6 GB | 0.5 GB | 8.71 / 8.46 | 56 tok/s | 0.4 s | 12% |
 
 - **Grade**: the cause and the advice, 1 to 5 each, given by a judge on episodes of real journals kept apart from
   the training; the bases as they are have 3.6 to 8.9 on the same.
@@ -193,9 +193,9 @@ How to choose:
 - **`arrakis-l`** where memory is plenty, a workstation or a host of virtual machines: the best answers, the
   fewest invented, at half the speed.
 - **`arrakis-m`** is as good as `arrakis-s` for twice the memory; it is worth it where its quick first word matters.
-- **`arrakis-xs`** is for a machine of 2 GB alone, a small VM or a board: it answers, but less well, and more often
-  says what is not in the entries. Where another machine has the memory, `arrakis-s` or `arrakis-l` there over
-  `ssh -R` is better than `arrakis-xs` here.
+- **`arrakis-xs`** is for a machine of 2 GB alone, a small VM or a board: it answers nearly as well as
+  `arrakis-s` in half its memory, but more often says what is not in the entries. Where another machine has the
+  memory, `arrakis-s` or `arrakis-l` there over `ssh -R` is better than `arrakis-xs` here.
 - The memory is the one of llama-server at a context of 8192 tokens, the cache of prompts off (`--cache-ram 0`).
 
 ## The model of your Mac
