@@ -152,7 +152,7 @@ offered. It takes llama-server of the system, on macOS of Homebrew, else the rel
 evaluated with, checks every file it downloads by its sha256, runs the model as a service on 127.0.0.1 without a
 cache of prompts in memory and on Linux on the CPU alone, as the memory of the manifest is measured, and writes
 `arrakis.d/50-local.conf`: an engine for each language the model answers in, as `languages` of its manifest tells,
-`qwen35-08b-ru` and `qwen35-08b-en`, each with its `language`, so Choose the model of the Plugins menu chooses the
+`arrakis-s-ru` and `arrakis-s-en`, each with its `language`, so Choose the model of the Plugins menu chooses the
 language as well and keeps it with the model; without `languages`, one engine, `local`, of the language of the
 settings. `arrakis.conf` stays as it is. Last, it asks the model once.
 
@@ -168,6 +168,35 @@ and does nothing, `--remove` takes away all it has set up, as `installed.txt` of
 model and keeps the port and the rest. A service of a user runs while the user is logged in, `loginctl enable-linger`
 keeps it after. The models are taught by Dmitry Teplitsky ([icelord75](https://github.com/icelord75), ice@icelord.net), of Qwen3.5 and Gemma 4 (Apache 2.0) on
 journals and on Loghub (CC BY 4.0): questions about the models, how they are taught and how well they answer, go to him.
+
+### Which model
+
+`arrakis.sh` offers the models of the manifest and takes the best one the free memory of the machine carries; any
+other can be chosen with `--model NAME`. Every model answers in Russian and in English, as the plugin asks.
+
+| Model | For a server with | Free RAM | Download | Grade, RU / EN | Speed | First word | Invents |
+|---|---|---|---|---|---|---|---|
+| `arrakis-l` | 16 GB and more | 9.7 GB | 5.3 GB | **9.48 / 9.52** | 15 tok/s | 1.5 s | 2% |
+| `arrakis-m` | 8 GB | 5.8 GB | 3.4 GB | 9.11 / 8.82 | 26 tok/s | 0.5 s | 3% |
+| `arrakis-s` | 4 GB | 3.0 GB | 1.3 GB | 9.00 / 8.90 | 33 tok/s | 0.9 s | 7% |
+| `arrakis-xs` | 2 GB | 1.6 GB | 0.5 GB | 8.20 / 7.26 | 56 tok/s | 0.4 s | 14% |
+
+- **Grade**: the cause and the advice, 1 to 5 each, given by a judge on episodes of real journals kept apart from
+  the training; the bases as they are have 3.6 to 8.9 on the same.
+- **Speed, first word**: llama-server on the CPU alone, 16 threads of a Xeon E5-2699 v3 (AVX2); fewer or older cores
+  are slower. An answer is a few sentences, 100–250 tokens.
+- **Invents**: answers the judge finds stating what the entries do not support.
+
+How to choose:
+
+- **`arrakis-s` is the default for most servers**: nearly the grade of the larger ones in a third of their memory.
+- **`arrakis-l`** where memory is plenty, a workstation or a host of virtual machines: the best answers, the
+  fewest invented, at half the speed.
+- **`arrakis-m`** is as good as `arrakis-s` for twice the memory; it is worth it where its quick first word matters.
+- **`arrakis-xs`** is for a machine of 2 GB alone, a small VM or a board: it answers, but less well, and more often
+  says what is not in the entries. Where another machine has the memory, `arrakis-s` or `arrakis-l` there over
+  `ssh -R` is better than `arrakis-xs` here.
+- The memory is the one of llama-server at a context of 8192 tokens, the cache of prompts off (`--cache-ram 0`).
 
 ## The model of your Mac
 

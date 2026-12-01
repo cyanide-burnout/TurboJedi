@@ -365,7 +365,7 @@ fi
 [ "$NEED" -le "$SPARE" ] || Say "$NAME needs $NEED MB of free memory, $SPARE MB are: it may swap or be killed"
 
 # The engines of the plugin, one a language the model answers in as its manifest tells, Choose the model of the
-# Plugins menu takes one: qwen35-08b-ru and qwen35-08b-en, the date and the hash of the name left out; one engine,
+# Plugins menu takes one: arrakis-s-ru and arrakis-s-en, the date and the hash of the name left out; one engine,
 # local, of the language of the settings when the manifest tells none
 
 SHORT=${NAME%-*-*}
