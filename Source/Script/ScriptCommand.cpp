@@ -2,12 +2,14 @@
 // https://github.com/cyanide-burnout/TurboJedi
 // Artem Prilutskiy, 2026
 
-// Interface of Lua: execute(), log(), append(), regex(), matches(), which(), quote(), settings(), sudo() and date()
+// Interface of Lua: execute(), log(), append(), regex(), matches(), which(), quote(), settings(), where(), lock(), sudo()
+// and date()
 
 #include "ScriptPrivate.h"
 
 #define CAPTURE_TIMEOUT    30   // Seconds execute() of mode capture waits by default
 #define EXPRESSION_LIMIT   64   // Compiled patterns kept for the next calls
+#define LOCK_ATTEMPTS      8    // Times lock() takes a file anew that has been replaced meanwhile
 
 std::map<std::string, JournalExpression> expressions;
 
@@ -420,18 +422,9 @@ int Settings(lua_State* state)
 {
   FILE* file;
   size_t length;
-  std::string name;
   std::string text;
   std::string path;
   char buffer[4096];
-
-  if ((!GetString(state, 1, name)) ||
-      (name.empty()) ||
-      (name[0] == '.') ||
-      (name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") != std::string::npos))
-  {
-    return Fail(state, "settings() takes the name of a file, letters, digits, dots, dashes and underscores");
-  }
 
   if ((!lua_isnoneornil(state, 2)) &&
       (!GetString(state, 2, text)))
@@ -445,7 +438,10 @@ int Settings(lua_State* state)
     return Fail(state, "settings() takes a table of options after the text");
   }
 
-  path = GetFlag(state, 3, "data") ? GetDataPath(name) : (GetFlag(state, 3, "state") ? GetStatePath(name) : GetSettingsPath(name));
+  if (GetPluginPath(state, 1, 3, "settings()", path) < 0)
+  {
+    return -1;
+  }
 
   if (lua_isnoneornil(state, 2))
   {
@@ -478,20 +474,30 @@ int Settings(lua_State* state)
   return 1;
 }
 
-// where(name, options): the path of the file settings() reads and writes by that name and options, under sudo the one of
-// the user of sudo, nil without a directory; for a plugin that keeps a file of its own another way, a base of SQLite
-int Where(lua_State* state)
+// The path of the file of a plugin by its name and options, as settings() takes them: ~/.config/turbojedi/name, with
+// { data = true } ~/.local/share/turbojedi/name, with { state = true } ~/.local/state/turbojedi/name, under sudo the
+// ones of the user of sudo; empty without a directory, -1 with the error on the stack for a name that is not one
+int GetPluginPath(lua_State* state, int index, int options, const char* function, std::string& path)
 {
   std::string name;
-  std::string path;
 
-  if ((!GetString(state, 1, name)) ||
+  if ((!GetString(state, index, name)) ||
       (name.empty()) ||
       (name[0] == '.') ||
       (name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") != std::string::npos))
   {
-    return Fail(state, "where() takes the name of a file, letters, digits, dots, dashes and underscores");
+    return Fail(state, "%s takes the name of a file, letters, digits, dots, dashes and underscores", function);
   }
+
+  path = GetFlag(state, options, "data") ? GetDataPath(name) : (GetFlag(state, options, "state") ? GetStatePath(name) : GetSettingsPath(name));
+  return 0;
+}
+
+// where(name, options): the path of the file settings() reads and writes by that name and options, under sudo the one of
+// the user of sudo, nil without a directory; for a plugin that keeps a file of its own another way, a base of SQLite
+int Where(lua_State* state)
+{
+  std::string path;
 
   if ((!lua_isnoneornil(state, 2)) &&
       (lua_type(state, 2) != LUA_TTABLE))
@@ -499,12 +505,103 @@ int Where(lua_State* state)
     return Fail(state, "where() takes a table of options after the name");
   }
 
-  path = GetFlag(state, 2, "data") ? GetDataPath(name) : (GetFlag(state, 2, "state") ? GetStatePath(name) : GetSettingsPath(name));
+  if (GetPluginPath(state, 1, 2, "where()", path) < 0)
+  {
+    return -1;
+  }
 
   if (path.empty()) lua_pushnil(state);
   else              lua_pushlstring(state, path.data(), path.size());
 
   return 1;
+}
+
+// lock(name, options): the file settings() reads and writes by that name and options taken by this process alone, as
+// flock() takes it, for a file several runs of TurboJedi keep up to date, tokens of a service that change when they are
+// renewed: a lock, or nil and 'busy' while another process holds it, nil and why when it cannot be taken. The file has to
+// be there; one replaced meanwhile, as settings() writes it, is taken anew. lock:unlock() lets it go, so do the end of the
+// plugins and the lock forgotten by the plugin. It waits for nothing, a plugin that finds it busy tries again later or
+// waits for the file by notify()
+std::map<int, int> locks;
+
+int Lock(lua_State* state)
+{
+  int handle;
+  int error;
+  std::string path;
+  struct stat held;
+  struct stat named;
+
+  if ((!lua_isnoneornil(state, 2)) &&
+      (lua_type(state, 2) != LUA_TTABLE))
+  {
+    return Fail(state, "lock() takes a table of options after the name");
+  }
+
+  if (GetPluginPath(state, 1, 2, "lock()", path) < 0)
+  {
+    return -1;
+  }
+
+  for (int attempt = 0; attempt < LOCK_ATTEMPTS; attempt ++)
+  {
+    if (path.empty() ||
+        ((handle = open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC)) < 0))
+    {
+      lua_pushnil(state);
+      lua_pushstring(state, path.empty() ? "there is no directory of settings, HOME is not set" : (path + " cannot be opened, " + strerror(errno)).c_str());
+      return 2;
+    }
+
+    if (flock(handle, LOCK_EX | LOCK_NB) != 0)
+    {
+      error = errno;
+      close(handle);
+      lua_pushnil(state);
+      lua_pushstring(state, ((error == EWOULDBLOCK) || (error == EAGAIN)) ? "busy" : (path + " cannot be locked, " + strerror(error)).c_str());
+      return 2;
+    }
+
+    if ((fstat(handle, &held) == 0) &&
+        (stat(path.c_str(), &named) == 0) &&
+        (held.st_dev == named.st_dev) &&
+        (held.st_ino == named.st_ino))
+    {
+      locks[++ serial] = handle;
+      PushHandle(state, serial, LOCK);
+      return 1;
+    }
+
+    // Replaced by the one that has held it: the lock of the file gone guards nothing
+    close(handle);
+  }
+
+  lua_pushnil(state);
+  lua_pushstring(state, (path + " keeps being replaced").c_str());
+  return 2;
+}
+
+int Unlock(lua_State* state)
+{
+  std::map<int, int>::iterator lock;
+
+  if ((lock = locks.find(GetHandle(state))) != locks.end())
+  {
+    close(lock->second);
+    locks.erase(lock);
+  }
+
+  return 0;
+}
+
+void CloseLocks()
+{
+  for (const std::pair<const int, int>& lock : locks)
+  {
+    close(lock.second);
+  }
+
+  locks.clear();
 }
 
 // list(path, pattern): the names of the files of a directory, sorted, the ones a pattern of the shell takes when it is

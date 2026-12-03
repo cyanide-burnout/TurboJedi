@@ -290,11 +290,13 @@ static const luaL_Reg functions[] =
   { "sudo",            Call<GetSudoUser,     PHASE_ANY>    },
   { "settings",        Call<Settings,        PHASE_ANY>    },
   { "where",           Call<Where,           PHASE_ANY>    },
+  { "lock",            Call<Lock,            PHASE_ANY>    },
   { "list",            Call<ListFiles,       PHASE_ANY>    },
   { "resource",        Call<GetResource,     PHASE_ANY>    },
   { "date",            Call<FormatDate,      PHASE_ANY>    },
   { "poll",            Call<AddWatch,        PHASE_WATCH>  },
   { "timeout",         Call<AddTimer,        PHASE_WATCH>  },
+  { "notify",          Call<AddNotice,       PHASE_WATCH>  },
   { "fetch",           Call<Fetch,           PHASE_WATCH>  },
   { "dbus",            Call<CallDBus,        PHASE_WATCH | PHASE_MENU> },
   { "services",        Call<ListServices,    PHASE_WATCH | PHASE_MENU> },
@@ -506,6 +508,24 @@ void LoadPlugins(const std::string& directory, std::vector<std::string>& errors)
   lua_setfield(state, -2, "__index");
   lua_pop(state, 1);
 
+  // lock:unlock() of lock(), also when the plugin forgets it
+  luaL_newmetatable(state, LOCK);
+  lua_newtable(state);
+  lua_pushcfunction(state, (Call<Unlock, PHASE_ANY>));
+  lua_setfield(state, -2, "unlock");
+  lua_setfield(state, -2, "__index");
+  lua_pushcfunction(state, (Call<Unlock, PHASE_ANY>));
+  lua_setfield(state, -2, "__gc");
+  lua_pop(state, 1);
+
+  // notice:remove() of notify()
+  luaL_newmetatable(state, NOTICE);
+  lua_newtable(state);
+  lua_pushcfunction(state, (Call<RemoveNotice, PHASE_ANY>));
+  lua_setfield(state, -2, "remove");
+  lua_setfield(state, -2, "__index");
+  lua_pop(state, 1);
+
   // watch:status(text), watch:add(text, entry, options), watch:delete(line), watch:clear(), watch:remove(), watch:follow() of watch()
   luaL_newmetatable(state, WATCHER);
   lua_newtable(state);
@@ -552,6 +572,8 @@ void ClosePlugins()
   watches.clear();
   timers.clear();
   requests.clear();
+  CloseNotices();
+  CloseLocks();
   invocations.clear();
   descriptions.clear();
   CloseFetches();

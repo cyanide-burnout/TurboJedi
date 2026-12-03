@@ -8,6 +8,7 @@
 local plugin   = (...):match('^[^.]+')
 local settings = require(plugin .. '.settings')
 local request  = require(plugin .. '.request')
+local oauth    = require(plugin .. '.oauth')
 
 local line, send, answer = request.line, request.send, request.answer
 
@@ -97,6 +98,14 @@ converse = function(job, index)
   -- The question in the watch brings its answer back, the one that comes next
   local following = #job.messages + 1
   local asked = job.watch:add('? ' .. question, nil, { quiet = true, action = function() converse(job, following) end })
+
+  -- The token of a sign-in renewed when it ends soon
+  local ready, reason = oauth.ready(engine)
+
+  if not ready then
+    failed(job, ('No request to %s: %s'):format(engine.host, tostring(reason)))
+    return
+  end
   -- The answer is waited for in a dialog with the seconds and Cancel, the conversation goes on from it
   job.watch:status(('working at %s'):format(engine.host))
   local code, body, more = turbojedi.fetch(send(engine, job.system, job.messages))
@@ -116,6 +125,9 @@ end
 function M.analyze(items, what, focus, extra)
   local engine = settings.chosen()
   if (not engine) or (not settings.trust(engine)) then return end
+
+  local ready, reason = oauth.ready(engine)
+  if not ready then return turbojedi.message(('No request to %s: %s'):format(engine.host, tostring(reason)), 'Arrakis') end
 
   number = number + 1
 

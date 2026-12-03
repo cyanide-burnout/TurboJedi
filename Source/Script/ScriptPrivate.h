@@ -61,6 +61,8 @@ extern "C" int luaopen_lsqlite3(lua_State* state);
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/file.h>
+#include <sys/inotify.h>
 
 #include <map>
 #include <set>
@@ -88,6 +90,8 @@ extern "C" int luaopen_lsqlite3(lua_State* state);
 #define TIMER     "TurboJedi.timer"
 #define FETCH     "TurboJedi.fetch"
 #define DBUS      "TurboJedi.dbus"
+#define LOCK      "TurboJedi.lock"     // Of lock()
+#define NOTICE    "TurboJedi.notice"   // Of notify()
 
 #define HANDLERS  "TurboJedi.handlers"  // Functions of on('actions')
 #define NAMES     "TurboJedi.names"     // Of the plugin of every handler, by the same index
@@ -119,6 +123,16 @@ struct Timer
   bool pending;
 };
 
+// A file a plugin waits for the changes of, by notify(): inotify of its directory, the name of the file there
+struct Notice
+{
+  int handle;
+  std::string name;
+  int callback;
+  std::string plugin;
+  bool pending;
+};
+
 // A request of fetch() with a callback, its transfer goes by the same number
 struct Request
 {
@@ -143,6 +157,8 @@ extern int64_t invoked;     // Milliseconds of CLOCK_MONOTONIC a method of Invok
 extern std::map<int, Timer> timers;
 extern std::map<int, Watch> watches;
 extern std::map<int, Request> requests;
+extern std::map<int, Notice> notices;
+extern std::map<int, int> locks;            // Descriptors of lock() by the numbers of their handles
 extern std::map<int, Request> invocations;  // Calls of dbus() with a callback, their calls go by the same number
 extern std::map<int, std::unique_ptr<JournalWatch>> journals;  // Of watch(), by the same numbers
 extern int watching;      // The watch whose callback runs, zero outside
@@ -202,6 +218,13 @@ int GetUniversal(lua_State* state);
 int Settings(lua_State* state);
 int GetSudoUser(lua_State* state);
 int Where(lua_State* state);
+int GetPluginPath(lua_State* state, int index, int options, const char* function, std::string& path);
+int Lock(lua_State* state);
+int Unlock(lua_State* state);
+void CloseLocks();
+int AddNotice(lua_State* state);
+int RemoveNotice(lua_State* state);
+void CloseNotices();
 int ListFiles(lua_State* state);
 int FormatDate(lua_State* state);
 int AddJournalWatch(lua_State* state);

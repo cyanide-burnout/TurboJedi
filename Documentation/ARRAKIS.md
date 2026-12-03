@@ -37,10 +37,12 @@ same file serves TurboJedi run as yourself and as root.
 ```
 url      = http://127.0.0.1:8080/v1/chat/completions
 model    = qwen2.5-1.5b-instruct
-# openai, or anthropic, which /v1/messages tells as well
+# openai, responses or anthropic, which /v1/responses and /v1/messages tell as well
 format   = openai
 # a token for a service that wants one: chmod 600 the file then
 key      = ...
+# or a file of the state with the tokens of a sign-in, renewed by the plugin: see ChatGPT of your plan
+token    = chatgpt.conf
 # of the answers, the one of the locale without it
 language = ru
 # characters of entries a request takes, the newest kept, 2000 at least
@@ -129,6 +131,7 @@ Any service of the API of OpenAI or of Anthropic does, on this machine or not:
 | vLLM, a server of your own | its `/v1/chat/completions` |
 | Foundation Models of Apple, `fm serve` of macOS 26 | `http://127.0.0.1:1976/v1/chat/completions` with `model = system`, on the server over `ssh -R`; see [The model of your Mac](#the-model-of-your-mac) |
 | OpenAI, Anthropic | `https://api.openai.com/v1/chat/completions`, `https://api.anthropic.com/v1/messages`, with `key` |
+| ChatGPT of your plan, Plus or Pro | `https://api.openai.com/v1/responses` with `format = responses` and `token`, written by `chatgpt.py`; see [ChatGPT of your plan](#chatgpt-of-your-plan) |
 
 An address that is not of this machine is asked about before the first request: the entries leave it then. A yes is
 kept in `~/.local/state/turbojedi/arrakis.conf`, under `sudo` the one of your home, a line `trusted = url` each, and
@@ -136,6 +139,35 @@ holds while `url` stays the same; another `url` is asked about again, and deleti
 what Arrakis remembers of you, the model chosen and these addresses; `arrakis.conf` of the settings, what it is told,
 it never writes. Without a file
 nothing leaves, which is what a contour of PCI DSS wants: put a local engine there or no file at all.
+
+## ChatGPT of your plan
+
+A plan of ChatGPT, Plus or Pro, answers instead of a key of the API paid by its tokens: OpenAI lets an open-source app
+the user runs sign in with ChatGPT and use the plan of the account. `chatgpt.py` beside `install.sh` signs in where
+there is a browser, the computer you sit at, and puts what it gets on the machine of TurboJedi, this one or a server
+over `ssh`:
+
+```
+curl -fsSLO https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/chatgpt.py
+python3 chatgpt.py --local                 # TurboJedi of this machine
+python3 chatgpt.py --remote user@server    # TurboJedi of a server
+```
+
+The answer of the sign-in comes back to `127.0.0.1:1455` of your computer, so the server needs no browser and no port
+of its own, only `ssh` from you. There it writes two files and touches no other:
+
+- `~/.local/state/turbojedi/chatgpt.conf`, 0600: the tokens, key = value. The plugin renews them by itself before
+  they end, every hour; several runs of TurboJedi of the user share the file, the one that takes its lock renews it and
+  the others take it anew when it changes. `chatgpt.py` writes it under the same lock.
+- `~/.config/turbojedi/arrakis.d/60-chatgpt.conf`: the engine `chatgpt`, `format = responses`, `token = chatgpt.conf`,
+  and `model`, the one of `--model` or the one you choose of the list of the account.
+
+Choose the model of the Plugins menu takes it, Status tells till when the token holds. The token of the renewal lasts
+30 days and is renewed with every token: TurboJedi not run for a month, or the access given up in ChatGPT, and the
+plugin tells to sign in again, which is `chatgpt.py` once more. The requests use the plan as ChatGPT does: on Plus the
+limit of five hours is shared with Codex and the other apps of the plan. The entries go to OpenAI, so the first request
+asks, as for any other machine. `token` works for another service of OAuth 2 too: a file with `token_url`, `client_id`,
+`access_token`, `refresh_token` and `expires` in seconds of the epoch, `resource` when the service wants it.
 
 ## A model of your own machine
 

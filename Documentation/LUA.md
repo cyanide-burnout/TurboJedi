@@ -175,6 +175,7 @@ argument whatever it holds, no shell sees it.
 | `watch(options)` | loading, action, callback | a watch: a status and lines in the list of watches, fed by the plugin and, after `watch:follow()`, by the journal |
 | `poll(descriptor, events, func, ...)` | loading, action, callback | calls `func(flags, ...)` when the descriptor is ready, between the events: a poller |
 | `timeout(milliseconds, [periodic,] func, ...)` | loading, action, callback | calls `func(...)` after the time, again and again when periodic: a timer |
+| `notify(name, [options,] func, ...)` | loading, action, callback | calls `func(...)` once the file `settings(name, nil, options)` reads has been written or put in its place, by this run or by another process: of the tokens of a service another run of TurboJedi has renewed, of a file an installer has dropped. inotify of the directory, which has to be there: a notice, `notice:remove()` stops it, or `nil` and why. Since 0.21 |
 | `fetch(request, func, ...)` | loading, action, callback | a request over HTTP or HTTPS: with `func` its answer goes to `func(code, body, headers, ...)` later, without it the action waits for `code, body, headers` |
 | `dbus(request, func, ...)` | loading, handler, action, callback | a method of a service on D-Bus: with `func` its answer goes to `func(reply, name, text, ...)` later, without it a handler, an action or a callback waits for `reply, name, text` |
 | `services(options)` | loading, handler, action, callback | the names on a bus that have an owner, with their process and unit |
@@ -185,6 +186,7 @@ argument whatever it holds, no shell sees it.
 | `which(name)` | any time | the path of a program in `PATH`, or `nil` |
 | `left()` | any time | the milliseconds a method of `Invoke()` has left of the 30 seconds of its call, `nil` outside one: its queries take what is left on their own, a method weighs the rest of its work by it |
 | `where(name, options)` | any time | the path of the file `settings(name)` reads and writes, `{ data = true }` the one of data, `{ state = true }` the one of state, under `sudo` the one of the user of sudo, `nil` without a directory: for a file a plugin keeps another way, a base of SQLite for one. It is written by root under `sudo`: made first by `settings(name, '', { private = true, data = true })` it is of the user, 0600, and opened without following a link, see `010-bookmarks/base.lua` |
+| `lock(name, options)` | any time | the file `settings(name, nil, options)` reads taken by this process alone, as `flock()` takes it, for a file several runs of TurboJedi keep up to date: a lock, `lock:unlock()` lets it go, so do the end of the plugins and a lock the plugin forgets; `nil, 'busy'` while another process holds it, `nil` and why when the file is not there. It waits for nothing: whoever has it renews the file, the others wait for it by `notify`. A file replaced meanwhile, as `settings` writes, is taken anew. Since 0.21 |
 | `list(path, pattern)` | any time | the names of the files of a directory, sorted, the ones `pattern` takes when it is given, a pattern of the shell as `*.conf`; neither folders nor names that begin with a dot, a link to a file is a file. An empty table when there is no such directory, `nil` and why when it cannot be read: for files of settings a package or an installer drops in a directory, as `arrakis.d` of Arrakis |
 | `resource(name)` | any time | a file of the folder or the archive of the plugin, `prompts/system.txt` for one, as text, or `nil` and why: of the plugin whose code calls it, so that a function of one plugin another calls reads the files of its own. A name relative and without `.` or `..` among its parts, 16 MiB at most; under root, a file only root can change. A plugin of one file has none, see [A plugin of many files](#a-plugin-of-many-files) |
 | `sudo()` | any time | the user who has run TurboJedi as root by `sudo`: `{ name = ..., uid = ..., home = ... }`, `nil` otherwise; for a file of settings of that user, see Plugins and root |
@@ -215,12 +217,14 @@ The functions tell two kinds of trouble apart, the way `io.open` of Lua does:
 | `unique` | `nil` and the reason when the journal cannot be opened |
 | `mark` | the count marked, fewer than given when some are not in the window; in a callback of a watch without a window, or in an item of the Plugins menu with no window of the journal, `nil` and the reason |
 | `watch:follow` | `nil` and the reason when its journal cannot be opened |
+| `lock` | `nil, 'busy'` while another process holds the file, `nil` and the reason when it cannot be taken |
+| `notify` | `nil` and the reason when the directory cannot be watched |
 
 An error raised goes to the window of the plugins with the name of the plugin and the place in it:
 
 - in a handler, the items it has added go and the other plugins make the menu;
 - in an action, the action ends there;
-- in a callback of `poll` or `timeout`, the poller or the timer goes and is not called again; a callback of `fetch` or
+- in a callback of `poll`, `timeout` or `notify`, the poller, the timer or the notice goes and is not called again; a callback of `fetch` or
   `dbus` is called once anyway;
 - in a callback of `watch:follow`, the watch stops reading and stays in the list of watches as failed, with its lines.
 

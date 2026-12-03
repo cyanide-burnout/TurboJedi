@@ -6,6 +6,9 @@
 -- the user has said yes to. Read once the module is required: engines, or nil when nothing is set up, and failure when
 -- the settings cannot be taken
 
+local plugin = (...):match('^[^.]+')
+local oauth  = require(plugin .. '.oauth')
+
 local M = { }
 
 M.SYSTEM = '/etc/turbojedi/arrakis.conf'
@@ -73,7 +76,8 @@ local function engine(common, section, name, files, where)
   settings.name  = name
   settings.files = files
 
-  settings.format  = settings.format or (settings.url and settings.url:match('/v1/messages$') and 'anthropic') or 'openai'
+  settings.format  = settings.format or (settings.url and settings.url:match('/v1/messages$') and 'anthropic') or
+                     (settings.url and settings.url:match('/v1/responses$') and 'responses') or 'openai'
   -- Room for the lines that tell what a request is made of and for a few entries, the bookmarks for their oldest and
   -- newest and how many there are over time: a smaller budget is taken as the least
   settings.budget  = math.max(BUDGET, tonumber(settings.budget) or 12000)
@@ -89,10 +93,16 @@ local function engine(common, section, name, files, where)
   end
 
   if (not settings.url) or (not settings.url:match('^https?://')) or
-     ((settings.format ~= 'openai') and (settings.format ~= 'anthropic')) or
-     ((settings.format == 'anthropic') and (not settings.model)) then
-    error(('%s%s needs url of http or https, format of openai or anthropic, and model for anthropic'):format(where,
+     ((settings.format ~= 'openai') and (settings.format ~= 'anthropic') and (settings.format ~= 'responses')) or
+     ((settings.format ~= 'openai') and (not settings.model)) then
+    error(('%s%s needs url of http or https, format of openai, anthropic or responses, and model for the last two'):format(where,
       name and (', the engine ' .. name .. ' there,') or ''))
+  end
+
+  if settings.token and ((not turbojedi.lock) or (not turbojedi.notify)) then
+    -- Several runs renew the tokens in turn by lock() and notify() of the core
+    error(('%s%s has token, which TurboJedi %s does not take yet: 0.21 does'):format(where,
+      name and (', the engine ' .. name .. ' there,') or '', turbojedi.version))
   end
 
   -- The language of the answers, of the locale when not said: ru of ru_RU.UTF-8, en of C.UTF-8 and POSIX
@@ -199,6 +209,11 @@ local loaded, engines = pcall(load)
 M.failure = (not loaded) and engines or nil
 M.engines = (not M.failure) and engines or nil
 
+-- The tokens of the engines of a sign-in, renewed from now on and followed when another run renews them
+for _, settings in ipairs(M.engines or { }) do
+  if settings.token then oauth.add(settings) end
+end
+
 -- What the plugin remembers of the user is arrakis.conf of the state of TurboJedi, ~/.local/state/turbojedi, under sudo
 -- the one of the user of sudo, whose arrakis.conf tells the engines: model = the engine chosen of several, the first one
 -- offered the next time, and trusted = an address of another machine the user has said yes to, a line each, until the
@@ -232,9 +247,10 @@ for _, settings in ipairs(M.engines or { }) do
     if url == settings.url then settings.trusted = true end
   end
 
-  turbojedi.log(('%s: %s%s at %s, model %s, answers in %s%s%s%s'):format(settings.files,
+  turbojedi.log(('%s: %s%s at %s, model %s, answers in %s%s%s%s%s'):format(settings.files,
     settings.name and (settings.name .. ', ') or '', settings.format, settings.url,
     settings.model or 'of the server', settings.language, settings.prompt and (', instructions of ' .. settings.prompt) or '',
+    settings.token and (', the tokens of ' .. settings.token .. ' of the state') or '',
     settings.record and (', answers recorded to ' .. settings.record) or '',
     settings.trusted and '' or ', another machine: asked before the first request'))
 end

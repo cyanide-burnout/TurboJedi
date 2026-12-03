@@ -2,7 +2,7 @@
 // https://github.com/cyanide-burnout/TurboJedi
 // Artem Prilutskiy, 2026
 
-// Interface of Lua: poll(), timeout() and fetch(), their handles, and the events of plugins between the ones of Turbo Vision
+// Interface of Lua: poll(), timeout(), notify() and fetch(), their handles, and the events of plugins between the ones of Turbo Vision
 
 #include "ScriptPrivate.h"
 
@@ -15,6 +15,7 @@
 std::map<int, Watch> watches;
 std::map<int, Timer> timers;
 std::map<int, Request> requests;
+std::map<int, Notice> notices;
 
 int dispatching;   // Rounds of events going on, nested by the dialogs of callbacks
 
@@ -151,6 +152,122 @@ int CancelTimer(lua_State* state)
 {
   DropTimer(state, GetHandle(state));
   return 0;
+}
+
+// notify(name, [options,] callback, ...): the callback once the file settings() reads and writes by that name and options
+// has been written or put in its place, by this process or by another one, settings() of one, an installer of another;
+// as timeout() has it, a function second is without options. inotify of the directory, which has to be there: a handle,
+// or nil and why. notice:remove() stops it
+int AddNotice(lua_State* state)
+{
+  int function;
+  size_t slash;
+  std::string path;
+  Notice notice;
+
+  function = (lua_type(state, 2) == LUA_TFUNCTION) ? 2 : 3;
+
+  if ((function == 3) &&
+      (!lua_isnil(state, 2)) &&
+      (lua_type(state, 2) != LUA_TTABLE))
+  {
+    return Fail(state, "notify() takes a table of options or a function after the name");
+  }
+
+  if (GetPluginPath(state, 1, 2, "notify()", path) < 0)
+  {
+    return -1;
+  }
+
+  if (lua_type(state, function) != LUA_TFUNCTION)
+  {
+    return Fail(state, "notify() takes a function after the name and the options");
+  }
+
+  if (path.empty() ||
+      ((slash = path.rfind('/')) == std::string::npos))
+  {
+    lua_pushnil(state);
+    lua_pushliteral(state, "there is no directory of settings, HOME is not set");
+    return 2;
+  }
+
+  notice.name = path.substr(slash + 1);
+  path.resize(slash);
+
+  if ((notice.handle = inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) < 0)
+  {
+    lua_pushnil(state);
+    lua_pushfstring(state, "inotify cannot be had, %s", strerror(errno));
+    return 2;
+  }
+
+  // Written in place, or written beside and renamed over it
+  if (inotify_add_watch(notice.handle, path.c_str(), IN_CLOSE_WRITE | IN_MOVED_TO | IN_ONLYDIR) < 0)
+  {
+    lua_pushnil(state);
+    lua_pushfstring(state, "%s cannot be watched, %s", path.c_str(), strerror(errno));
+    close(notice.handle);
+    return 2;
+  }
+
+  notice.callback = KeepCallback(state, function, function + 1);
+  notice.plugin   = plugin;
+  notice.pending  = false;
+
+  notices[++ serial] = notice;
+  PushHandle(state, serial, NOTICE);
+  return 1;
+}
+
+static void DropNotice(lua_State* state, int number)
+{
+  std::map<int, Notice>::iterator notice;
+
+  if ((notice = notices.find(number)) != notices.end())
+  {
+    luaL_unref(state, LUA_REGISTRYINDEX, notice->second.callback);
+    close(notice->second.handle);
+    notices.erase(notice);
+  }
+}
+
+int RemoveNotice(lua_State* state)
+{
+  DropNotice(state, GetHandle(state));
+  return 0;
+}
+
+void CloseNotices()
+{
+  for (const std::pair<const int, Notice>& notice : notices)
+  {
+    close(notice.second.handle);
+  }
+
+  notices.clear();
+}
+
+// The events of the directory read out: whether the file of the notice is among them, or some have been lost
+static bool ReadNotice(Notice& notice)
+{
+  bool found;
+  ssize_t length;
+  const struct inotify_event* event = nullptr;
+  alignas(struct inotify_event) char buffer[4096];
+
+  found = false;
+
+  while ((length = read(notice.handle, buffer, sizeof(buffer))) > 0)
+  {
+    for (char* place = buffer; place < buffer + length; place += sizeof(struct inotify_event) + event->len)
+    {
+      event = reinterpret_cast<const struct inotify_event*>(place);
+      found = found || (event->mask & IN_Q_OVERFLOW) || ((event->len > 0) && (notice.name == event->name));
+    }
+  }
+
+  return found;
 }
 
 // fetch(url | request, callback, ...): url, method, headers, body, timeout of a request in a table
@@ -408,23 +525,43 @@ int PollPlugins(bool paused)
     }
   }
 
+  for (const std::pair<const int, Notice>& notice : notices)
+  {
+    if (!notice.second.pending)
+    {
+      pollers.push_back({ notice.second.handle, POLLIN, 0 });
+      numbers.push_back(-notice.first);
+    }
+  }
+
   if ((!pollers.empty()) &&
       (poll(pollers.data(), pollers.size(), 0) > 0))
   {
     for (size_t index = 0; index < pollers.size(); index ++)
     {
-      if (pollers[index].revents != 0)
+      if (pollers[index].revents == 0)
       {
-        // Told once no dialog is open, not looked at meanwhile
-        watches[numbers[index]].pending = true;
-        watches[numbers[index]].revents = pollers[index].revents;
+        continue;
       }
+
+      if (numbers[index] < 0)
+      {
+        // Of notify(): other files of the directory are read past
+        Notice& notice = notices[-numbers[index]];
+        notice.pending = ReadNotice(notice);
+        continue;
+      }
+
+      // Told once no dialog is open, not looked at meanwhile
+      watches[numbers[index]].pending = true;
+      watches[numbers[index]].revents = pollers[index].revents;
     }
   }
 
   PollFetches(0);
 
   if ((!watches.empty()) ||
+      (!notices.empty()) ||
       (HasFetches()) ||
       (PollDBus()))
   {
@@ -491,6 +628,11 @@ bool HasPluginEvents()
   for (const std::pair<const int, Timer>& timer : timers)
   {
     if (timer.second.pending) return true;
+  }
+
+  for (const std::pair<const int, Notice>& notice : notices)
+  {
+    if (notice.second.pending) return true;
   }
 
   for (const std::pair<const int, Request>& request : requests)
@@ -565,6 +707,7 @@ void DispatchPluginEvents()
   std::vector<std::string> errors;
   std::map<int, Watch>::iterator watch;
   std::map<int, Timer>::iterator timer;
+  std::map<int, Notice>::iterator notice;
   std::map<int, Request>::iterator request;
   JediAnswer answer;
   sd_bus_message* reply;
@@ -644,6 +787,28 @@ void DispatchPluginEvents()
     if (!RunCallback(callback, name, nullptr, errors))
     {
       DropTimer(state, number);
+    }
+  }
+
+  numbers.clear();
+
+  for (const std::pair<const int, Notice>& item : notices)
+  {
+    if (item.second.pending) numbers.push_back(item.first);
+  }
+
+  for (int number : numbers)
+  {
+    if ((notice = notices.find(number)) == notices.end())
+    {
+      continue;
+    }
+
+    notice->second.pending = false;
+
+    if (!RunCallback(notice->second.callback, notice->second.plugin, nullptr, errors))
+    {
+      DropNotice(state, number);
     }
   }
 

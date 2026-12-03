@@ -8,6 +8,7 @@ local plugin   = (...):match('^[^.]+')
 local settings = require(plugin .. '.settings')
 local request  = require(plugin .. '.request')
 local job      = require(plugin .. '.job')
+local oauth    = require(plugin .. '.oauth')
 
 local first, analyze = request.first, job.analyze
 
@@ -74,7 +75,7 @@ function M.status()
     ('Engine    %s'):format(engine.name and ('%s of %d, Choose the model of the Plugins menu changes it'):format(engine.name, #settings.engines) or 'the one of the files'),
     ('Service   %s at %s'):format(engine.format, engine.url),
     ('Model     %s'):format(engine.model or 'of the server'),
-    ('Key       %s'):format(engine.key and 'set' or 'none'),
+    ('Key       %s'):format(engine.token and oauth.status(engine) or (engine.key and 'set' or 'none')),
     ('Language  %s'):format(settings.language(engine)),
     ('Budget    %d characters of entries'):format(engine.budget),
     ('Timeout   %s'):format((engine.timeout > 0) and (engine.timeout .. ' seconds') or 'none'),
@@ -86,6 +87,9 @@ function M.status()
   }, '\n')
 
   if not turbojedi.confirm(card .. '\n\nSend a short request to see that the service answers?') then return end
+
+  local ready, reason = oauth.ready(engine)
+  if not ready then return turbojedi.message(('No request to %s: %s'):format(host, tostring(reason)), 'Arrakis') end
 
   local started = os.time()
   local code, body, more = turbojedi.fetch(request.send(engine, 'Answer with the single word OK.', { { role = 'user', content = 'Are you there?' } }))

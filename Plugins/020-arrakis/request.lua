@@ -2,7 +2,7 @@
 -- https://github.com/cyanide-burnout/TurboJedi
 -- Artem Prilutskiy, 2026
 
--- A request to the service, of the format of OpenAI or of Anthropic, and the text of its answer. Tools that teach a
+-- A request to the service, of the format of OpenAI, of its Responses or of Anthropic, and the text of its answer. Tools that teach a
 -- model of one's own make the requests the way this module does: the instructions are prompts/instructions.txt, the
 -- entries the lines of listing()
 
@@ -72,6 +72,11 @@ function M.send(engine, system, messages)
     if engine.key then headers['x-api-key'] = engine.key end
     body = { model = engine.model, max_tokens = engine.tokens or M.TOKENS, stream = false, system = system,
              messages = messages }
+  elseif engine.format == 'responses' then
+    -- The token of a sign-in, oauth.ready() has renewed it, or a key; the plan of ChatGPT takes nothing but a stream
+    if engine.access or engine.key then headers.Authorization = 'Bearer ' .. (engine.access or engine.key) end
+    body = { model = engine.model, instructions = system, input = messages, store = false, stream = true,
+             max_output_tokens = engine.tokens }
   else
     if engine.key then headers.Authorization = 'Bearer ' .. engine.key end
     -- The whole answer at once: some servers stream when not told, fm serve of macOS for one
@@ -127,8 +132,65 @@ function M.keep(job, text)
   end
 end
 
+-- The text of an answer of Responses, a stream of events: the pieces of the text, then completed, or incomplete at the
+-- limit of tokens; nil and why there is none
+local function streamed(code, body)
+  if (code < 200) or (code > 299) then
+    local decoded, data = pcall(cjson.decode, body)
+    local failure = decoded and (type(data) == 'table') and
+      ((type(data.error) == 'table') and (data.error.message or data.error.code) or data.error or data.detail)
+    return nil, ('%d: %s'):format(code, (type(failure) == 'string') and failure or body:sub(1, 200))
+  end
+
+  local parts = { }
+  local ended
+  local reason
+  local failure
+
+  for line in body:gmatch('[^\r\n]+') do
+    local decoded, event = pcall(cjson.decode, line:match('^data:%s*(.+)$') or '')
+
+    if decoded and (type(event) == 'table') then
+      local response = (type(event.response) == 'table') and event.response or { }
+
+      if (event.type == 'response.output_text.delta') and (type(event.delta) == 'string') then
+        parts[#parts + 1] = event.delta
+      elseif event.type == 'response.completed' then
+        ended = 'completed'
+      elseif event.type == 'response.incomplete' then
+        ended  = 'incomplete'
+        reason = (type(response.incomplete_details) == 'table') and response.incomplete_details.reason or nil
+      elseif (event.type == 'response.failed') or (event.type == 'error') then
+        local problem = (event.type == 'error') and event or response.error
+        failure = (type(problem) == 'table') and (problem.message or problem.code) or 'failed'
+      end
+    end
+  end
+
+  if failure then
+    -- The limit of the plan reached comes this way too, subscription_sharing_usage_limit_exceeded
+    return nil, ('%d, failed: %s'):format(code, tostring(failure))
+  end
+
+  if not ended then
+    return nil, ('%d, the stream has ended before the answer: %s'):format(code, body:sub(1, 200))
+  end
+
+  return table.concat(parts), reason or ended, reason == 'max_output_tokens'
+end
+
 -- The text of an answer, or nil and why there is none
 function M.answer(engine, code, body)
+  local text
+  local cut
+  local reason
+
+  if engine.format == 'responses' then
+    text, reason, cut = streamed(code, body)
+    if not text then return nil, reason end
+    return M.finish(text, cut, reason)
+  end
+
   local decoded, data = pcall(cjson.decode, body)
 
   if not decoded or (type(data) ~= 'table') then
@@ -139,10 +201,6 @@ function M.answer(engine, code, body)
     local failure = type(data.error) == 'table' and data.error.message or data.error or data.message
     return nil, ('%d: %s'):format(code, type(failure) == 'string' and failure or body:sub(1, 200))
   end
-
-  local text
-  local cut
-  local reason
 
   -- The limit of tokens reached: the text stops where it has been, of a model that thinks first maybe before any
   if engine.format == 'anthropic' then
@@ -165,6 +223,11 @@ function M.answer(engine, code, body)
     return nil, 'no text in the answer: ' .. body:sub(1, 200)
   end
 
+  return M.finish(text, cut, reason)
+end
+
+-- The text as it is shown: the thinking left out, nil and why for an empty one
+function M.finish(text, cut, reason)
   -- A reasoning model thinks aloud first, the answer is after it; cut while thinking, there is none
   text = text:gsub('<think>.-</think>', ''):gsub('<think>.*$', ''):gsub('^%s+', ''):gsub('%s+$', '')
 
