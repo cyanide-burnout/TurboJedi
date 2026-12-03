@@ -260,9 +260,11 @@ def Put(target, tokens, engine):
     'set -e',
     'S=%s' % STATE,
     'C=%s' % CONFIG,
-    # The directory of the tokens too of the user alone, made before anything is in it
+    # The directory of the tokens too of the user alone, made before anything is in it; one there already, made by
+    # TurboJedi or by a run before, written by nobody else, so that nobody puts another file there in place of the tokens
     'umask 077',
     'mkdir -p "$S"',
+    'chmod go-w "$S"',
     'umask 022',
     'mkdir -p "$C"',
     'umask 077',
