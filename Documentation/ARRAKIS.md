@@ -149,8 +149,8 @@ a server over `ssh` or this one:
 
 ```
 curl -fsSLO https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis-chatgpt.py
-python3 arrakis-chatgpt.py --remote server         # TurboJedi of a server, as you are there, or user@server
-python3 arrakis-chatgpt.py --local                 # TurboJedi of this machine, Linux; the default there
+python3 arrakis-chatgpt.py --remote server            # TurboJedi of a server, as you are there, or user@server
+python3 arrakis-chatgpt.py --local                    # TurboJedi of this machine, Linux; the default there
 python3 arrakis-chatgpt.py --remote server --models   # the models anew, without a sign-in
 ```
 

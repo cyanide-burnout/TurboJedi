@@ -8,9 +8,9 @@
 # there is a browser, the computer of the user, Linux, macOS or Windows, and puts what it gets on the machine of
 # TurboJedi:
 #
-#   python3 arrakis-chatgpt.py --remote server         TurboJedi of a server, over ssh as you are, or as user@server
-#   python3 arrakis-chatgpt.py --local                 TurboJedi of this machine, Linux, the default there
-#   py arrakis-chatgpt.py --remote server              the same of Windows, its ssh of OpenSSH
+#   python3 arrakis-chatgpt.py --remote server            TurboJedi of a server, over ssh as you are, or as user@server
+#   python3 arrakis-chatgpt.py --local                    TurboJedi of this machine, Linux, the default there
+#   py arrakis-chatgpt.py --remote server                 the same of Windows, its ssh of OpenSSH
 #   python3 arrakis-chatgpt.py --remote server --models   the models anew, without a sign-in
 #
 # There, ~/.local/state/turbojedi/chatgpt.conf, 0600, gets the tokens, which the plugin renews by itself from then on,
