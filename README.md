@@ -19,6 +19,10 @@ Language models work with it both ways:
   **Arrakis has models of its own**, small ones taught to explain journals, of 0.5 to 5 GB, that run on the CPU of the
   machine itself with nothing leaving it: one command picks the best one the memory carries and sets it up, see
   [a model of your own machine](Documentation/ARRAKIS.md#a-model-of-your-own-machine)
+
+  **Or the ChatGPT plan you have**, Plus or Pro, instead of a key of the API paid by its tokens: `arrakis-chatgpt.py`
+  signs in with ChatGPT on your computer, Linux, macOS or Windows, and puts it on the server over SSH, the plugin renews
+  the token by itself; see [ChatGPT of your plan](#chatgpt-of-your-plan)
 - **An agent asks TurboJedi.** `turbojedi-mcp.py`, a server of the Model Context Protocol, gives Claude Code, Codex or
   another agent the windows you have open, over SSH; the agent finds and points at entries on your screen, you act. See
   [MCP.md](Documentation/MCP.md)
@@ -66,7 +70,8 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
   bookmarks; the answer in a window with a line for the next question, kept in a watch of F12 with the entries it names.
   A model of llama.cpp, Ollama or vLLM on your machine, or a service of OpenAI or Anthropic, several of them in one file
   to compare; an address off the machine is asked about before the first request. Models of its own taught on journals,
-  set up by `arrakis-local.sh`, see [A model of Arrakis](#a-model-of-arrakis). See [ARRAKIS.md](Documentation/ARRAKIS.md)
+  set up by `arrakis-local.sh`, see [A model of Arrakis](#a-model-of-arrakis); the plan of ChatGPT of the user, signed in
+  by `arrakis-chatgpt.py`, see [ChatGPT of your plan](#chatgpt-of-your-plan). See [ARRAKIS.md](Documentation/ARRAKIS.md)
 - AI agents: every instance offers its workspace on the system bus, and `turbojedi-mcp.py` gives it to an agent such
   as Claude Code or Codex over SSH. The agent points, the user acts; plugins may offer it methods of their own, a
   search or a watch the user follows. See [MCP.md](Documentation/MCP.md), the interface itself in
@@ -121,6 +126,21 @@ curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/ar
 Run as root it serves every user, as a user that user alone; it asks before it does anything, `sh -s -- --yes` asks
 nothing, `--model NAME` takes another model, `--dry-run` tells the plan, `--remove` takes it all away. The models and
 the rest are in [ARRAKIS.md](Documentation/ARRAKIS.md#a-model-of-your-own-machine).
+
+### ChatGPT of your plan
+
+A plan of ChatGPT, Plus or Pro, answers instead of a key of the API: OpenAI lets an open-source app you run sign in with
+ChatGPT. `arrakis-chatgpt.py` signs in in the browser of your computer, Linux, macOS or Windows, and puts the tokens and
+the engine of Arrakis on the server over `ssh`, or on this machine with `--local`; the plugin renews the token by
+itself from then on:
+
+```
+curl -fsSLO https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis-chatgpt.py
+python3 arrakis-chatgpt.py --remote server
+```
+
+The entries go to OpenAI, the first request asks about it; on Plus the requests share the limit of five hours with Codex
+and the other apps of the plan. The rest is in [ARRAKIS.md](Documentation/ARRAKIS.md#chatgpt-of-your-plan).
 
 ## Building
 
