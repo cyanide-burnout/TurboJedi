@@ -175,12 +175,15 @@ renew = function(file, wait)
                   refresh_token = file.values.refresh_token, resource = file.values.resource }),
                   headers = { ['Content-Type'] = 'application/x-www-form-urlencoded', Accept = 'application/json' } }
 
+  -- Without an answer, fetch() gives nil, how and why: the why is told
   if wait then
-    local code, body = turbojedi.fetch(query)
-    return take(file, lock, code, body)
+    local code, body, more = turbojedi.fetch(query)
+    return take(file, lock, code, code and body or more or body)
   end
 
-  turbojedi.fetch(query, function(code, body) take(file, lock, code, body) end)
+  -- A request that has not started calls no callback: the lock goes and the renewal is tried again all the same
+  local handle, how, why = turbojedi.fetch(query, function(code, body, more) take(file, lock, code, code and body or more or body) end)
+  if not handle then return take(file, lock, nil, why or how) end
   return nil, 'renewed in the background'
 end
 

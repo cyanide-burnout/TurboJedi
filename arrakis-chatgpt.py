@@ -260,7 +260,11 @@ def Put(target, tokens, engine):
     'set -e',
     'S=%s' % STATE,
     'C=%s' % CONFIG,
-    'mkdir -p "$S" "$C"',
+    # The directory of the tokens too of the user alone, made before anything is in it
+    'umask 077',
+    'mkdir -p "$S"',
+    'umask 022',
+    'mkdir -p "$C"',
     'umask 077',
     'cat > "$S/.%s.new" <<\'%s\'' % (TOKENS, MARK),
     tokens.rstrip('\n'),
