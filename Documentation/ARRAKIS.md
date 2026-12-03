@@ -151,6 +151,7 @@ a server over `ssh` or this one:
 curl -fsSLO https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis-chatgpt.py
 python3 arrakis-chatgpt.py --remote server         # TurboJedi of a server, as you are there, or user@server
 python3 arrakis-chatgpt.py --local                 # TurboJedi of this machine, Linux; the default there
+python3 arrakis-chatgpt.py --remote server --models   # the models anew, without a sign-in
 ```
 
 On Windows `curl.exe` fetches it and `py arrakis-chatgpt.py --remote server` runs it, with `ssh` of OpenSSH Client,
@@ -162,10 +163,14 @@ of its own, only `ssh` from you. There it writes two files and touches no other:
 - `~/.local/state/turbojedi/chatgpt.conf`, 0600: the tokens, key = value. The plugin renews them by itself before
   they end, every hour; several runs of TurboJedi of the user share the file, the one that takes its lock renews it and
   the others take it anew when it changes. `arrakis-chatgpt.py` writes it under the same lock.
-- `~/.config/turbojedi/arrakis.d/60-chatgpt.conf`: the engine `chatgpt`, `format = responses`, `token = chatgpt.conf`,
-  and `model`, the one of `--model` or the one you choose of the list of the account.
+- `~/.config/turbojedi/arrakis.d/60-chatgpt.conf`: an engine for every model, `[name]` of the model, `format = responses`,
+  `token = chatgpt.conf`: the ones of `--model`, given again for several, or the ones you choose of the list of the
+  account, numbers apart by spaces or commas. They share the tokens, one renewal for all.
 
-Choose the model of the Plugins menu takes it, Status tells till when the token holds. The token of the renewal lasts
+TurboJedi takes them at its next start: of several, Choose the model of the Plugins menu switches between them, Status
+tells till when the token holds. OpenAI takes models away and adds others: `--models` shows the list of the account
+again with the token on the server, the models of now marked and the ones gone named, and writes the engines anew
+without a sign-in; only when that token has ended, TurboJedi not run for an hour, it signs in. The token of the renewal lasts
 30 days and is renewed with every token: TurboJedi not run for a month, or the access given up in ChatGPT, and the
 plugin tells to sign in again, which is `arrakis-chatgpt.py` once more. The requests use the plan as ChatGPT does: on Plus the
 limit of five hours is shared with Codex and the other apps of the plan. The entries go to OpenAI, so the first request

@@ -11,18 +11,22 @@
 #   python3 arrakis-chatgpt.py --remote server         TurboJedi of a server, over ssh as you are, or as user@server
 #   python3 arrakis-chatgpt.py --local                 TurboJedi of this machine, Linux, the default there
 #   py arrakis-chatgpt.py --remote server              the same of Windows, its ssh of OpenSSH
+#   python3 arrakis-chatgpt.py --remote server --models   the models anew, without a sign-in
 #
 # There, ~/.local/state/turbojedi/chatgpt.conf, 0600, gets the tokens, which the plugin renews by itself from then on,
-# several runs of TurboJedi in turn; ~/.config/turbojedi/arrakis.d/60-chatgpt.conf the engine chatgpt of the plugin, with
-# --model the model of ChatGPT, else the one chosen of the list of the account. Run again, it signs in anew: when the
-# token of renewal has ended, after 30 days without TurboJedi, or has been given up. The machine of TurboJedi needs no
-# browser, only ssh from here; the answer of the sign-in comes to 127.0.0.1:1455 of this computer.
+# several runs of TurboJedi in turn; ~/.config/turbojedi/arrakis.d/60-chatgpt.conf an engine of the plugin for every
+# model of ChatGPT, [name] of its name, the ones of --model, else the ones chosen of the list of the account. Run
+# again, it signs in anew: when the token of renewal has ended, after 30 days without TurboJedi, or has been given up.
+# With --models it chooses the models again with the token there, when OpenAI has taken some away or added others,
+# and signs in only when that token has ended. The machine of TurboJedi needs no browser, only ssh from here; the
+# answer of the sign-in comes to 127.0.0.1:1455 of this computer.
 
 import argparse
 import base64
 import hashlib
 import http.server
 import json
+import re
 import secrets
 import subprocess
 import sys
@@ -51,6 +55,7 @@ CONFIG = '"${XDG_CONFIG_HOME:-$HOME/.config}/turbojedi/arrakis.d"'
 TOKENS = 'chatgpt.conf'
 ENGINE = '60-chatgpt.conf'
 MARK = 'TURBOJEDI'
+LEAST = 60                      # Seconds the token there has to have left for --models
 
 
 def Fail(text):
@@ -76,16 +81,30 @@ def Run(target, script):
   return done.stdout.decode(errors='replace')
 
 
-# What a sign-in before has left there: its client, the host and the ID token to sign in again with
+# What a sign-in before has left there: its client, the host and the ID token to sign in again with, the token of now
+# for --models, and the models of the engines
 def Recall(target):
   values = { }
+  models = [ ]
+  into = values
 
-  for line in Run(target, 'cat %s/%s 2> /dev/null || true\n' % (STATE, TOKENS)).splitlines():
+  script = 'cat %s/%s 2> /dev/null || true\necho %s\ncat %s/%s 2> /dev/null || true\n' % (STATE, TOKENS, MARK, CONFIG, ENGINE)
+
+  for line in Run(target, script).splitlines():
+    if line == MARK:
+      into = None
+      continue
+
     key, equal, value = line.partition('=')
-    if equal and not line.lstrip().startswith('#'):
-      values[key.strip()] = value.strip()
 
-  return values
+    if not equal or line.lstrip().startswith('#'):
+      continue
+    if into is not None:
+      into[key.strip()] = value.strip()
+    elif key.strip() == 'model':
+      models.append(value.strip())
+
+  return values, models
 
 
 def Encode(data):
@@ -224,11 +243,20 @@ def Models(access):
   return [model for model in answer.get('models', [ ]) if model.get('visibility') == 'list' and model.get('slug')]
 
 
-def Choose(models, wanted):
+# The models of the engines: the ones of --model, else the ones chosen of the list, the ones of before that are still
+# there offered first
+def Choose(models, wanted, before):
+  slugs = [model['slug'] for model in models]
+
+  for name in before:
+    if models and name not in slugs:
+      Say('%s of before is no more among the models of the account' % name)
+
   if wanted:
-    if models and wanted not in [model['slug'] for model in models]:
-      Say('%s is not among the models of the account, taken all the same' % wanted)
-    return wanted
+    for name in wanted:
+      if models and name not in slugs:
+        Say('%s is not among the models of the account, taken all the same' % name)
+    return list(dict.fromkeys(wanted))
 
   if not models:
     Fail('the account tells no model, --model NAME takes one')
@@ -236,25 +264,45 @@ def Choose(models, wanted):
   print('Models of the plan of the account:', file=sys.stderr)
 
   for index, model in enumerate(models, 1):
-    print('  %d. %-24s %s' % (index, model['slug'], model.get('display_name', '')), file=sys.stderr)
+    print('  %d. %-24s %s%s' % (index, model['slug'], model.get('display_name', ''),
+                                '  (now)' if model['slug'] in before else ''), file=sys.stderr)
+
+  initial = [str(slugs.index(name) + 1) for name in before if name in slugs] or ['1']
 
   if not sys.stdin.isatty():
-    return models[0]['slug']
+    return [slugs[int(index) - 1] for index in initial]
 
-  chosen = input('Which one [1]? ').strip() or '1'
+  chosen = input('Which ones, numbers apart by spaces or commas [%s]? ' % ' '.join(initial)).strip() or ' '.join(initial)
+  numbers = [part for part in re.split(r'[\s,]+', chosen) if part]
 
-  if not chosen.isdigit() or not (1 <= int(chosen) <= len(models)):
-    Fail('no model %s' % chosen)
+  for number in numbers:
+    if not number.isdigit() or not (1 <= int(number) <= len(models)):
+      Fail('no model %s' % number)
 
-  return models[int(chosen) - 1]['slug']
+  return list(dict.fromkeys(slugs[int(number) - 1] for number in numbers))
 
 
-# The two files on the machine of TurboJedi: the tokens 0600 under the lock the plugin renews them by, the engine beside
-# arrakis.conf of the user, which stays as it is
+# The two files on the machine of TurboJedi: the tokens 0600 under the lock the plugin renews them by, the engines
+# beside arrakis.conf of the user, which stays as it is; of --models the engines alone, the tokens are not touched
 def Put(target, tokens, engine):
-  for text in (tokens, engine):
+  for text in (tokens or '', engine):
     if MARK in text:
       Fail('a value holds %s' % MARK)
+
+  if tokens is None:
+    script = '\n'.join([
+      'set -e',
+      'C=%s' % CONFIG,
+      'umask 022',
+      'mkdir -p "$C"',
+      'cat > "$C/.%s.new" <<\'%s\'' % (ENGINE, MARK),
+      engine.rstrip('\n'),
+      MARK,
+      'mv -f "$C/.%s.new" "$C/%s"' % (ENGINE, ENGINE),
+      'echo "$C/%s"' % ENGINE,
+      '',
+    ])
+    return Run(target, script).split()
 
   script = '\n'.join([
     'set -e',
@@ -295,7 +343,8 @@ def main():
   where = parser.add_mutually_exclusive_group()
   where.add_argument('--local', action='store_true', help='for TurboJedi of this machine, Linux, the default there')
   where.add_argument('--remote', metavar='[USER@]HOST', help='for TurboJedi of a server, over ssh; the user of ssh, you without one')
-  parser.add_argument('--model', metavar='NAME', help='the model of ChatGPT, else one chosen of the list of the account')
+  parser.add_argument('--model', metavar='NAME', action='append', help='a model of ChatGPT, again for several, else the ones chosen of the list of the account')
+  parser.add_argument('--models', action='store_true', help='the models anew with the token there, without a sign-in while it lasts')
   arguments = parser.parse_args()
 
   target = arguments.remote
@@ -307,60 +356,78 @@ def main():
     # TurboJedi runs on Linux alone: from macOS or Windows it is a server
     Fail('TurboJedi runs on Linux, from here --remote [USER@]HOST puts it there')
 
-  before = Recall(target)
+  before, chosen = Recall(target)
   # The host of TurboJedi keeps its own name through every sign-in
   host = before.get('host_id') or ('urn:uuid:' + str(uuid.uuid4()))
+  left = (int(before['expires']) - time.time()) if before.get('expires', '').isdigit() else 0
+  tokens = None
 
-  code, client, verifier, redirect, nonce = SignIn(before, host)
-  tokens = Post(TOKEN, {
-    'grant_type': 'authorization_code',
-    'client_id': client,
-    'code': code,
-    'code_verifier': verifier,
-    'redirect_uri': redirect,
-    'resource': RESOURCE,
-  })
+  if arguments.models and before.get('access_token') and (left >= LEAST):
+    # The token there lasts: the models of the account with it, the tokens stay as they are
+    access = before['access_token']
+    account = Claims(before.get('id_token', '')).get('email', 'the account')
+  else:
+    if arguments.models:
+      Say('no token there that lasts, TurboJedi renews it while it runs: signing in anew')
 
-  if not tokens.get('access_token') or not tokens.get('refresh_token'):
-    Fail('the service has given no tokens: %s' % json.dumps(tokens)[:400])
+    code, client, verifier, redirect, nonce = SignIn(before, host)
+    tokens = Post(TOKEN, {
+      'grant_type': 'authorization_code',
+      'client_id': client,
+      'code': code,
+      'code_verifier': verifier,
+      'redirect_uri': redirect,
+      'resource': RESOURCE,
+    })
 
-  claims = Claims(tokens.get('id_token', ''))
+    if not tokens.get('access_token') or not tokens.get('refresh_token'):
+      Fail('the service has given no tokens: %s' % json.dumps(tokens)[:400])
 
-  if tokens.get('id_token') and claims.get('nonce') != nonce:
-    Fail('the ID token is not of this sign-in')
+    claims = Claims(tokens.get('id_token', ''))
 
-  model = Choose(Models(tokens['access_token']), arguments.model)
-  account = claims.get('email', 'the account')
+    if tokens.get('id_token') and claims.get('nonce') != nonce:
+      Fail('the ID token is not of this sign-in')
 
-  lines = [
-    '# Written by arrakis-chatgpt.py of TurboJedi for %s: the tokens of ChatGPT, renewed by the Arrakis plugin; arrakis-chatgpt.py signs in anew' % account,
-    'token_url     = ' + TOKEN,
-    'resource      = ' + RESOURCE,
-    'client_id     = ' + client,
-    'host_id       = ' + host,
-    'access_token  = ' + tokens['access_token'],
-    'refresh_token = ' + tokens['refresh_token'],
-    'expires       = %d' % (time.time() + int(tokens.get('expires_in', 3600))),
-  ]
+    access = tokens['access_token']
+    account = claims.get('email', 'the account')
 
-  if tokens.get('id_token'):
-    lines.append('id_token      = ' + tokens['id_token'])
+  models = Choose(Models(access), arguments.model, chosen)
+  lines = None
 
-  engine = '\n'.join([
-    '# Written by arrakis-chatgpt.py of TurboJedi: ChatGPT of the plan of %s, the engine chatgpt of the Arrakis plugin' % account,
-    'url    = ' + RESPONSES,
-    'format = responses',
-    'model  = ' + model,
-    'token  = ' + TOKENS,
-  ])
+  if tokens:
+    lines = [
+      '# Written by arrakis-chatgpt.py of TurboJedi for %s: the tokens of ChatGPT, renewed by the Arrakis plugin; arrakis-chatgpt.py signs in anew' % account,
+      'token_url     = ' + TOKEN,
+      'resource      = ' + RESOURCE,
+      'client_id     = ' + client,
+      'host_id       = ' + host,
+      'access_token  = ' + tokens['access_token'],
+      'refresh_token = ' + tokens['refresh_token'],
+      'expires       = %d' % (time.time() + int(tokens.get('expires_in', 3600))),
+    ]
 
-  paths = Put(target, '\n'.join(lines) + '\n', engine + '\n')
+    if tokens.get('id_token'):
+      lines.append('id_token      = ' + tokens['id_token'])
+
+  # An engine of the plugin for every model, named after it
+  engine = ['# Written by arrakis-chatgpt.py of TurboJedi: ChatGPT of the plan of %s, an engine of the Arrakis plugin for every model; arrakis-chatgpt.py --models chooses them anew' % account]
+
+  for model in models:
+    engine += [
+      '',
+      '[%s]' % model,
+      'url    = ' + RESPONSES,
+      'format = responses',
+      'model  = ' + model,
+      'token  = ' + TOKENS,
+    ]
+
+  paths = Put(target, ('\n'.join(lines) + '\n') if lines else None, '\n'.join(engine) + '\n')
   place = target or 'this machine'
 
-  Say('signed in as %s, the model %s' % (account, model))
+  Say('%s as %s, the models %s' % ('signed in' if tokens else 'the token of before', account, ', '.join(models)))
   Say('on %s: %s' % (place, ', '.join(paths)))
-  Say('the plugin offers it as the engine chatgpt: Choose the model of the Plugins menu of TurboJedi, Status asks it')
-
+  Say('TurboJedi takes them at its next start: Choose the model of the Plugins menu, of several, Status asks the one chosen')
 
 if __name__ == '__main__':
   try:
