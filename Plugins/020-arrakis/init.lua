@@ -24,7 +24,7 @@
 --
 -- format is openai, responses or anthropic, which /v1/responses and /v1/messages in the url tell as well; key a token
 -- for a service that wants one, chmod 600 the file then; token instead of it the name of a file of the state,
--- ~/.local/state/turbojedi/chatgpt.conf of chatgpt.py of TurboJedi for one, with the tokens of a sign-in the plugin
+-- ~/.local/state/turbojedi/chatgpt.conf of arrakis-chatgpt.py of TurboJedi for one, with the tokens of a sign-in the plugin
 -- renews by itself, several runs of TurboJedi in turn; language of the answers, the one of the locale without it; budget characters of entries a
 -- request takes at most, 2000 at least; timeout seconds a request may take, 0 for no limit; tokens of an answer at most, the service
 -- decides without it (2048 for Anthropic, which wants it said). prompt is a file of instructions instead of the ones

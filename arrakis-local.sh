@@ -7,7 +7,7 @@
 # Sets up a model of Arrakis on this machine: llama-server, the model the memory carries, a service that runs it and a
 # file of arrakis.d that tells the plugin where it is.
 #
-#   curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis-local.sh | sh
 #
 # Options after `sh -s --`: --yes asks nothing, --model NAME takes that model of the manifest, --gpu puts the layers of
 # the model on a GPU (on Linux the model runs on the CPU alone without it, a GPU may be busy with something else),
@@ -185,7 +185,7 @@ Stop()
 
 if [ -n "$REMOVE" ]
 then
-  [ -r "$STATE" ] || Fail "nothing of arrakis.sh is set up here, $STATE is not there"
+  [ -r "$STATE" ] || Fail "nothing of arrakis-local.sh is set up here, $STATE is not there"
   UNIT_FILE=$(Recall unit)
   ENGINE_FILE=$(Recall engine)
 
@@ -434,7 +434,7 @@ echo "  model        $NAME, grade $GRADE, $((SIZE / 1048576)) MB into $BASE/mode
 echo "  server       $HOW"
 echo "  service      $SERVICE, llama-server on 127.0.0.1:$PORT, $CORES threads, context $CONTEXT, $WHERE"
 [ -n "$DROP" ] && echo "  plugin       $DROP/$ENGINE, the engines $ENGINES of Arrakis"
-echo "  record       $STATE, for arrakis.sh --remove"
+echo "  record       $STATE, for arrakis-local.sh --remove"
 echo
 
 [ -n "$DRY" ] && exit 0
@@ -494,7 +494,7 @@ then
   fi
 
   {
-    echo "# Written by arrakis.sh of TurboJedi, taken away by arrakis.sh --remove"
+    echo "# Written by arrakis-local.sh of TurboJedi, taken away by arrakis-local.sh --remove"
     echo "[Unit]"
     echo "Description=Arrakis: llama-server of $NAME for the plugin of TurboJedi"
     echo "After=network.target"
@@ -554,7 +554,7 @@ if [ -n "$DROP" ]
 then
   mkdir -p "$DROP"
   {
-    echo "# Written by arrakis.sh of TurboJedi, taken away by arrakis.sh --remove"
+    echo "# Written by arrakis-local.sh of TurboJedi, taken away by arrakis-local.sh --remove"
 
     if [ "$SPOKEN" = - ]
     then
@@ -618,4 +618,4 @@ else
 fi
 
 [ "$SYSTEM" = Linux ] && [ "$(id -u)" -ne 0 ] && Say "the service of the user runs while you are logged in: loginctl enable-linger keeps it after"
-Say "arrakis.sh --remove takes it all away"
+Say "arrakis-local.sh --remove takes it all away"

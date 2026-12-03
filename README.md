@@ -66,7 +66,7 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
   bookmarks; the answer in a window with a line for the next question, kept in a watch of F12 with the entries it names.
   A model of llama.cpp, Ollama or vLLM on your machine, or a service of OpenAI or Anthropic, several of them in one file
   to compare; an address off the machine is asked about before the first request. Models of its own taught on journals,
-  set up by `arrakis.sh`, see [A model of Arrakis](#a-model-of-arrakis). See [ARRAKIS.md](Documentation/ARRAKIS.md)
+  set up by `arrakis-local.sh`, see [A model of Arrakis](#a-model-of-arrakis). See [ARRAKIS.md](Documentation/ARRAKIS.md)
 - AI agents: every instance offers its workspace on the system bus, and `turbojedi-mcp.py` gives it to an agent such
   as Claude Code or Codex over SSH. The agent points, the user acts; plugins may offer it methods of their own, a
   search or a watch the user follows. See [MCP.md](Documentation/MCP.md), the interface itself in
@@ -115,7 +115,7 @@ The script takes
 the best one the free memory carries, of 0.5 to 5 GB, sets up llama-server as a service and tells the plugin where it is:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis.sh | sh
+curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis-local.sh | sh
 ```
 
 Run as root it serves every user, as a user that user alone; it asks before it does anything, `sh -s -- --yes` asks

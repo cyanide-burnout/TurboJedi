@@ -3,7 +3,7 @@
 -- Artem Prilutskiy, 2026
 
 -- Tokens of OAuth 2 of an engine whose token = names a file of the state of TurboJedi, ~/.local/state/turbojedi/name,
--- under sudo the one of the user of sudo: the one who signs in writes it, chatgpt.py of TurboJedi for ChatGPT, and the
+-- under sudo the one of the user of sudo: the one who signs in writes it, arrakis-chatgpt.py of TurboJedi for ChatGPT, and the
 -- plugin renews it. The file is key = value: token_url, client_id, access_token, refresh_token, expires in seconds of the
 -- epoch, resource when the service wants it with the renewal; the other lines stay as they are. Several runs of TurboJedi
 -- share it: the one that takes lock() renews it and writes it, the others take it anew when notify() tells it has changed
@@ -29,7 +29,7 @@ local function read(file)
   if not text then
     file.values  = { }
     file.lines   = { }
-    file.failure = ('%s of the state is not there: sign in again by chatgpt.py of TurboJedi'):format(file.name)
+    file.failure = ('%s of the state is not there: sign in again by arrakis-chatgpt.py of TurboJedi'):format(file.name)
     return false
   end
 
@@ -115,7 +115,7 @@ local function take(file, lock, code, body)
     if decoded and (type(data) == 'table') and (type(data.error) == 'string') and
        (data.error:match('invalid') or data.error:match('expired') or data.error:match('reused')) then
       -- The token of renewal is no more: only a new sign-in helps
-      failure = failure .. '; sign in again by chatgpt.py of TurboJedi'
+      failure = failure .. '; sign in again by arrakis-chatgpt.py of TurboJedi'
       file.dead = true
     end
   else

@@ -1,14 +1,16 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 # TurboJedi, Turbo Journald Interface
 # https://github.com/cyanide-burnout/TurboJedi
 # Artem Prilutskiy, 2026
 
 # Signs in to ChatGPT for the Arrakis plugin of TurboJedi, so that the plan of the user answers, Plus or Pro, instead of
 # a key of the API paid by its tokens: Sign in with ChatGPT of OpenAI for open-source apps run by the user. It runs where
-# there is a browser, the computer of the user, and puts what it gets on the machine of TurboJedi:
+# there is a browser, the computer of the user, Linux, macOS or Windows, and puts what it gets on the machine of
+# TurboJedi:
 #
-#   python3 chatgpt.py --local                 TurboJedi of this machine
-#   python3 chatgpt.py --remote user@server    TurboJedi of a server, over ssh
+#   python3 arrakis-chatgpt.py --remote server         TurboJedi of a server, over ssh as you are, or as user@server
+#   python3 arrakis-chatgpt.py --local                 TurboJedi of this machine, Linux, the default there
+#   py arrakis-chatgpt.py --remote server              the same of Windows, its ssh of OpenSSH
 #
 # There, ~/.local/state/turbojedi/chatgpt.conf, 0600, gets the tokens, which the plugin renews by itself from then on,
 # several runs of TurboJedi in turn; ~/.config/turbojedi/arrakis.d/60-chatgpt.conf the engine chatgpt of the plugin, with
@@ -52,11 +54,11 @@ MARK = 'TURBOJEDI'
 
 
 def Fail(text):
-  sys.exit('chatgpt.py: ' + text)
+  sys.exit('arrakis-chatgpt.py: ' + text)
 
 
 def Say(text):
-  print('chatgpt.py: ' + text, file=sys.stderr)
+  print('arrakis-chatgpt.py: ' + text, file=sys.stderr)
 
 
 # A script of sh on the machine of TurboJedi, this one or the server: its output, or a failure
@@ -66,7 +68,7 @@ def Run(target, script):
   try:
     done = subprocess.run(command, input=script.encode(), stdout=subprocess.PIPE)
   except OSError as error:
-    Fail('%s cannot be run: %s' % (command[0], error))
+    Fail('%s cannot be run: %s%s' % (command[0], error, ', on Windows it is OpenSSH Client of the optional features' if sys.platform == 'win32' else ''))
 
   if done.returncode != 0:
     Fail('%s has failed with %d' % (' '.join(command), done.returncode))
@@ -285,8 +287,8 @@ def Put(target, tokens, engine):
 def main():
   parser = argparse.ArgumentParser(description='Signs in to ChatGPT for the Arrakis plugin of TurboJedi, with the plan of the account.')
   where = parser.add_mutually_exclusive_group()
-  where.add_argument('--local', action='store_true', help='for TurboJedi of this machine, the default')
-  where.add_argument('--remote', metavar='[USER@]HOST', help='for TurboJedi of a server, over ssh')
+  where.add_argument('--local', action='store_true', help='for TurboJedi of this machine, Linux, the default there')
+  where.add_argument('--remote', metavar='[USER@]HOST', help='for TurboJedi of a server, over ssh; the user of ssh, you without one')
   parser.add_argument('--model', metavar='NAME', help='the model of ChatGPT, else one chosen of the list of the account')
   arguments = parser.parse_args()
 
@@ -294,6 +296,10 @@ def main():
 
   if target and target.startswith('-'):
     Fail('--remote takes a host of ssh')
+
+  if (target is None) and not sys.platform.startswith('linux'):
+    # TurboJedi runs on Linux alone: from macOS or Windows it is a server
+    Fail('TurboJedi runs on Linux, from here --remote [USER@]HOST puts it there')
 
   before = Recall(target)
   # The host of TurboJedi keeps its own name through every sign-in
@@ -321,7 +327,7 @@ def main():
   account = claims.get('email', 'the account')
 
   lines = [
-    '# Written by chatgpt.py of TurboJedi for %s: the tokens of ChatGPT, renewed by the Arrakis plugin; chatgpt.py signs in anew' % account,
+    '# Written by arrakis-chatgpt.py of TurboJedi for %s: the tokens of ChatGPT, renewed by the Arrakis plugin; arrakis-chatgpt.py signs in anew' % account,
     'token_url     = ' + TOKEN,
     'resource      = ' + RESOURCE,
     'client_id     = ' + client,
@@ -335,7 +341,7 @@ def main():
     lines.append('id_token      = ' + tokens['id_token'])
 
   engine = '\n'.join([
-    '# Written by chatgpt.py of TurboJedi: ChatGPT of the plan of %s, the engine chatgpt of the Arrakis plugin' % account,
+    '# Written by arrakis-chatgpt.py of TurboJedi: ChatGPT of the plan of %s, the engine chatgpt of the Arrakis plugin' % account,
     'url    = ' + RESPONSES,
     'format = responses',
     'model  = ' + model,
