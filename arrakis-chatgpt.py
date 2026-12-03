@@ -82,15 +82,17 @@ def Run(target, script):
 
 
 # What a sign-in before has left there: its client, the host and the ID token to sign in again with, the token of now
-# for --models, and the models of the engines
+# for --models, and the models of the engines; the name of the machine, which the first sign-in tells ChatGPT
 def Recall(target):
   values = { }
   models = [ ]
   into = values
 
-  script = 'cat %s/%s 2> /dev/null || true\necho %s\ncat %s/%s 2> /dev/null || true\n' % (STATE, TOKENS, MARK, CONFIG, ENGINE)
+  script = 'uname -n\ncat %s/%s 2> /dev/null || true\necho %s\ncat %s/%s 2> /dev/null || true\n' % (STATE, TOKENS, MARK, CONFIG, ENGINE)
+  output = Run(target, script).splitlines()
+  machine = output.pop(0).strip() if output else ''
 
-  for line in Run(target, script).splitlines():
+  for line in output:
     if line == MARK:
       into = None
       continue
@@ -104,7 +106,7 @@ def Recall(target):
     elif key.strip() == 'model':
       models.append(value.strip())
 
-  return values, models
+  return values, models, machine
 
 
 def Encode(data):
@@ -165,8 +167,9 @@ class Callback(http.server.BaseHTTPRequestHandler):
     pass
 
 
-# The sign-in in the browser: the code, the client the service tells, the address it has come back to
-def SignIn(before, host):
+# The sign-in in the browser: the code, the client the service tells, the address it has come back to. The first one
+# names TurboJedi after its machine, so that the apps of the account tell the machines apart, each with tokens of its own
+def SignIn(before, host, machine):
   client = before.get('client_id')
   port = PORT
 
@@ -201,7 +204,7 @@ def SignIn(before, host):
   if client and before.get('id_token'):
     query['id_token_hint'] = before['id_token']
   elif not client:
-    query['agent_name_hint'] = NAME
+    query['agent_name_hint'] = ('%s on %s' % (NAME, machine)) if machine else NAME
 
   address = AUTHORIZE + '?' + urllib.parse.urlencode(query, quote_via=urllib.parse.quote)
   thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -356,7 +359,7 @@ def main():
     # TurboJedi runs on Linux alone: from macOS or Windows it is a server
     Fail('TurboJedi runs on Linux, from here --remote [USER@]HOST puts it there')
 
-  before, chosen = Recall(target)
+  before, chosen, machine = Recall(target)
   # The host of TurboJedi keeps its own name through every sign-in
   host = before.get('host_id') or ('urn:uuid:' + str(uuid.uuid4()))
   left = (int(before['expires']) - time.time()) if before.get('expires', '').isdigit() else 0
@@ -370,7 +373,7 @@ def main():
     if arguments.models:
       Say('no token there that lasts, TurboJedi renews it while it runs: signing in anew')
 
-    code, client, verifier, redirect, nonce = SignIn(before, host)
+    code, client, verifier, redirect, nonce = SignIn(before, host, machine)
     tokens = Post(TOKEN, {
       'grant_type': 'authorization_code',
       'client_id': client,

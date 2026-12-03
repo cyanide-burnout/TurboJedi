@@ -158,7 +158,10 @@ On Windows `curl.exe` fetches it and `py arrakis-chatgpt.py --remote server` run
 an optional feature of Windows; the user of `ssh` is the one of `~/.ssh/config` or your own when it names none.
 
 The answer of the sign-in comes back to `127.0.0.1:1455` of your computer, so the server needs no browser and no port
-of its own, only `ssh` from you. There it writes two files and touches no other:
+of its own, only `ssh` from you. ChatGPT shows it as TurboJedi on the name of that machine, `uname -n` there: every
+machine signs in on its own, with tokens of its own, and is given up apart in the settings of ChatGPT. A machine signed
+in before keeps the name it has had, a new one comes with a sign-in after its `chatgpt.conf` is taken away. There it
+writes two files and touches no other:
 
 - `~/.local/state/turbojedi/chatgpt.conf`, 0600: the tokens, key = value. The plugin renews them by itself before
   they end, every hour; several runs of TurboJedi of the user share the file, the one that takes its lock renews it and
