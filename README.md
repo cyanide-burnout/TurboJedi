@@ -109,6 +109,13 @@ sudo zypper install --allow-unsigned-rpm ./turbojedi-<version>-1.<tumbleweed|lea
 sudo pacman -U turbojedi-<version>-1-x86_64.pkg.tar.zst
 ```
 
+On Debian and Ubuntu [deb-get](https://github.com/wimpysworld/deb-get) takes the package of the latest release as well,
+and `deb-get upgrade` updates it:
+
+```
+deb-get install turbojedi
+```
+
 Alpine has no systemd, so there is no journal to show. Elsewhere TurboJedi builds from the sources.
 
 ### A model of Arrakis
