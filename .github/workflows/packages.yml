@@ -82,7 +82,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.distro.name }}-${{ matrix.arch }}
+          name: package-${{ matrix.distro.name }}-${{ matrix.arch }}
           path: dist/*
 
   release:
@@ -99,9 +99,11 @@ jobs:
           sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
 
+      # The packages alone, not the sources of lsqlite3 the builds have shared
       - uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: package-*
           merge-multiple: true
 
       - name: Release
