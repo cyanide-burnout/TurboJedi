@@ -3,6 +3,33 @@
 Every release has a theme of its own, the patch releases after it finish the same one. Packages of every release are on
 the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases).
 
+## 0.21 — 2026-12-04
+
+Arrakis without a service of one's own to pay for: models of its own on the machine itself, or the ChatGPT plan you
+have. Thanks to Dmitry Teplitsky, who has taught the models on journals and tried the installer on his machines.
+
+- `arrakis-local.sh` sets up a model of Arrakis taught to explain journals, of 0.8 to 5.3 GB, on the CPU of the machine
+  with nothing leaving it: the models of the manifest on Hugging Face, the best one the free memory carries or the one
+  of `--model`, llama-server of the system of the release the models are evaluated with or a later one, else that
+  release downloaded, `--llama PATH` another one, every file checked by its sha256, a service of systemd, of systemd
+  `--user` or a launch agent on macOS, an engine for each language of the model; `--gpu` puts the layers on a GPU,
+  `--dry-run` tells the plan, `--remove` takes it all away. ARRAKIS.md tells which model to take
+- `arrakis-chatgpt.py` signs in with ChatGPT, Plus or Pro, instead of a key of the API paid by its tokens: on your
+  computer, Linux, macOS or Windows, and puts the tokens and the engines on a server over `ssh`, `--remote`, or on this
+  machine, `--local`. ChatGPT shows each machine as TurboJedi on its name, with tokens of its own; an engine for every
+  model chosen, `--models` chooses them anew without a sign-in when OpenAI changes the list, `--remove` takes it away.
+  The plugin renews the token by itself, several runs of TurboJedi in turn; `format = responses` and `token` take
+  another service of OAuth 2 as well
+- Engines in `arrakis.d` beside `arrakis.conf`, a file each, the one of an installer dropped and taken away without
+  touching `arrakis.conf`; the engine chosen and the addresses said yes to are kept in `arrakis.conf` of the state,
+  `~/.local/state/turbojedi`
+- Plugins: `turbojedi.lock()` takes a file for this run alone, `turbojedi.notify()` calls back when another process has
+  written it, `turbojedi.list()` gives the files of a directory, `settings()` and `where()` take `{ state = true }`
+- Layouts leave out a value that would not read back, one with a line break, and tell it in a comment; a last layout
+  that cannot be read is kept as `last.jedi.bad`
+- The replies of D-Bus write the bytes of a string that is not UTF-8 as `\xNN` instead of failing the whole reply
+- `make prepare` needs none of the libraries, it only fetches what the build takes
+
 ## 0.20 — 2026-11-25
 
 Filters past what journald can do: a chain of fields and texts to show or to leave out, as a firewall writes its rules.
