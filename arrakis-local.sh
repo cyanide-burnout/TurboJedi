@@ -11,7 +11,7 @@
 #
 # Options after `sh -s --`: --help tells them, --yes asks nothing, --model NAME takes that model of the manifest, --gpu puts the layers of
 # the model on a GPU (on Linux the model runs on the CPU alone without it, a GPU may be busy with something else),
-# --dry-run tells what would be done and does nothing, --remove takes away all it has set up. Run as root it serves every user of the
+# --llama PATH takes that llama-server, --dry-run tells what would be done and does nothing, --remove takes away all it has set up. Run as root it serves every user of the
 # machine (/opt/arrakis, a unit of systemd, /etc/turbojedi/arrakis.d), as a user that user alone (~/.local/share/arrakis,
 # a unit of systemd --user, ~/.config/turbojedi/arrakis.d). Run again, it takes a new model of the manifest and keeps
 # what is there already. TurboJedi is not installed by it, install.sh does that; on macOS, where TurboJedi does not
@@ -46,6 +46,7 @@ LABEL=me.burnaway.arrakis
 
 YES=
 MODEL=
+LLAMA_SERVER=
 OFFLOAD=
 DRY=
 REMOVE=
@@ -119,6 +120,7 @@ do
   case "$1" in
     --yes|-y)  YES=1 ;;
     --model)   [ $# -gt 1 ] || Fail "--model takes the name of a model"; MODEL=$2; shift ;;
+    --llama)   [ $# -gt 1 ] || Fail "--llama takes the path of llama-server"; LLAMA_SERVER=$2; shift ;;
     --gpu)     OFFLOAD=1 ;;
     --dry-run) DRY=1 ;;
     --remove)  REMOVE=1 ;;
@@ -129,6 +131,7 @@ Sets up a model of Arrakis on this machine for the plugin of TurboJedi:
 
   --yes, -y      asks nothing
   --model NAME   that model of the manifest, else the best one the memory carries
+  --llama PATH   that llama-server, else one of the system of $LLAMA or later, else $LLAMA downloaded
   --gpu          the layers of the model on a GPU, on Linux the CPU alone without it
   --dry-run      tells what would be done and does nothing
   --remove       takes away all it has set up
@@ -137,7 +140,7 @@ Sets up a model of Arrakis on this machine for the plugin of TurboJedi:
 As root for every user of the machine, as a user for that user alone. ARRAKIS_MANIFEST names another manifest.
 EOF
       exit 0 ;;
-    *)         Fail "unknown option $1: --yes, --model NAME, --gpu, --dry-run, --remove or --help" ;;
+    *)         Fail "unknown option $1: --yes, --model NAME, --llama PATH, --gpu, --dry-run, --remove or --help" ;;
   esac
   shift
 done
@@ -186,6 +189,24 @@ Recall()
 {
   [ -r "$STATE" ] && sed -n "s/^$1 //p" "$STATE" | head -n 1
   true
+}
+
+# Whether the service of a run before runs: a model that has never started gives no memory back
+Running()
+{
+  case "$SYSTEM" in
+    Linux)
+      $CONTROL is-active --quiet "$UNIT" 2> /dev/null ;;
+    Darwin)
+      launchctl print "gui/$(id -u)/$LABEL" 2> /dev/null | grep -q 'state = running' ;;
+  esac
+}
+
+# The release of llama.cpp a llama-server is of, b12667 telling "version: 12667": 0 when it tells none
+Release()
+{
+  VERSION=$("$1" --version 2>&1 | sed -n 's/^version: *\([0-9][0-9]*\).*/\1/p' | head -n 1)
+  echo "${VERSION:-0}"
 }
 
 Stop()
@@ -247,8 +268,9 @@ else
   GPU=$( [ "$ARCH" = arm64 ] && echo Metal || true)
 fi
 
-# The model of a run before gives its memory back when it is taken anew
+# The model of a run before gives its memory back when it is taken anew, if its service runs
 BEFORE=$(Recall model)
+[ -z "$BEFORE" ] || Running || BEFORE=
 
 # The plugin of the installed TurboJedi: its instructions are what a model has to be taught on, and arrakis.d is read
 # since 0.21
@@ -392,17 +414,38 @@ then
   ENGINES=$(printf '%s' "$SPOKEN" | tr ',' '\n' | sed "s/^/$SHORT-/" | tr '\n' ' ' | sed 's/ $//')
 fi
 
-# llama-server: one of the system, Homebrew on macOS, else the release of llama.cpp the models are evaluated with
+# llama-server: the one of --llama, else one of the system of the release of llama.cpp the models are evaluated with or a
+# later one, Homebrew on macOS, else that release downloaded; an older one may not know the architecture of a model
 
-SERVER=$(command -v llama-server 2> /dev/null || true)
+OLDER=
 BREW=
 
-if [ -z "$SERVER" ] && [ "$SYSTEM" = Darwin ] && command -v brew > /dev/null 2>&1
+if [ -n "$LLAMA_SERVER" ]
+then
+  case "$LLAMA_SERVER" in
+    */*) SERVER=$(cd "$(dirname "$LLAMA_SERVER")" 2> /dev/null && pwd)/$(basename "$LLAMA_SERVER") ;;
+    *)   SERVER=$(command -v "$LLAMA_SERVER" 2> /dev/null || true) ;;
+  esac
+  [ -n "$SERVER" ] && [ -f "$SERVER" ] && [ -x "$SERVER" ] || Fail "--llama $LLAMA_SERVER is no program"
+else
+  SERVER=$(command -v llama-server 2> /dev/null || true)
+
+  if [ -n "$SERVER" ] && [ "$(Release "$SERVER")" -lt "${LLAMA#b}" ]
+  then
+    OLDER="$SERVER of the system is of $(Release "$SERVER"), older than $LLAMA"
+    SERVER=
+  fi
+fi
+
+if [ -z "$SERVER" ] && [ -z "$OLDER" ] && [ "$SYSTEM" = Darwin ] && command -v brew > /dev/null 2>&1
 then
   BREW=1
 fi
 
-if [ -n "$SERVER" ]
+if [ -n "$LLAMA_SERVER" ]
+then
+  HOW="llama-server of --llama, $SERVER"
+elif [ -n "$SERVER" ]
 then
   HOW="llama-server of the system, $SERVER"
 elif [ -n "$BREW" ]
@@ -413,7 +456,7 @@ else
     Linux)  BUILD=ubuntu-${OFFLOAD:+$VULKAN}$ARCH ;;
     Darwin) BUILD=macos-$ARCH ;;
   esac
-  HOW="llama.cpp $LLAMA, $BUILD, into $BASE"
+  HOW="llama.cpp $LLAMA, $BUILD, into $BASE${OLDER:+; $OLDER}"
 fi
 
 # Where the layers of the model go: on Linux the CPU alone but with --gpu, the memory of the manifest is of the CPU

@@ -193,9 +193,10 @@ curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/ar
 
 It looks at the machine (the memory and what of it is free, the cores, a GPU of Vulkan or NVIDIA), reads the list of
 the models, `manifest.json` beside them on [Hugging Face](https://huggingface.co/icelord-rus/arrakis), and offers the
-best one the free memory carries; a model taught on other instructions than the ones of the installed plugin is not
-offered. It takes llama-server of the system, on macOS of Homebrew, else the release of llama.cpp the models are
-evaluated with, checks every file it downloads by its sha256, runs the model as a service on 127.0.0.1 without a
+best one the free memory carries, the memory of the model of a run before counted as free when its service runs; a model taught on other instructions than the ones of the installed plugin is not
+offered. It takes llama-server of the system when it is of the release of llama.cpp the models are evaluated with or a
+later one, an older one may not know the architecture of a model, on macOS of Homebrew, else that release downloaded;
+`--llama PATH` takes the one you name. It checks every file it downloads by its sha256, runs the model as a service on 127.0.0.1 without a
 cache of prompts in memory and on Linux on the CPU alone, as the memory of the manifest is measured, and writes
 `arrakis.d/50-local.conf`: an engine for each language the model answers in, as `languages` of its manifest tells,
 `arrakis-s-ru` and `arrakis-s-en`, each with its `language`, so Choose the model of the Plugins menu chooses the
@@ -208,7 +209,8 @@ settings. `arrakis.conf` stays as it is. Last, it asks the model once.
 | as a user | `~/.local/share/arrakis` | `arrakis-llama.service` of `systemd --user` | `~/.config/turbojedi/arrakis.d/50-local.conf` |
 | on macOS | `~/.local/share/arrakis` | the launch agent `me.burnaway.arrakis` | none, for a server over `ssh -R` as below |
 
-`sh -s -- --help` tells the options, `--yes` asks nothing, `--model NAME` takes that model of the manifest, `--gpu` puts the layers on a GPU (of
+`sh -s -- --help` tells the options, `--yes` asks nothing, `--model NAME` takes that model of the manifest, `--llama
+PATH` that llama-server, `--gpu` puts the layers on a GPU (of
 Vulkan for the release of llama.cpp, the service of root in the groups render and video), `--dry-run` tells the plan
 and does nothing, `--remove` takes away all it has set up, as `installed.txt` of its files tells. Run again, it takes another
 model and keeps the port and the rest. A service of a user runs while the user is logged in, `loginctl enable-linger`
@@ -222,10 +224,10 @@ other can be chosen with `--model NAME`. Every model answers in Russian and in E
 
 | Model | For a server with | Free RAM | Download | Grade, RU / EN | Speed | First word | Invents |
 |---|---|---|---|---|---|---|---|
-| `arrakis-l` | 16 GB and more | 9.7 GB | 5.3 GB | **9.48 / 9.52** | 15 tok/s | 1.5 s | 2% |
-| `arrakis-m` | 8 GB | 5.8 GB | 3.4 GB | 9.11 / 8.82 | 26 tok/s | 0.5 s | 3% |
-| `arrakis-s` | 4 GB | 3.0 GB | 1.3 GB | 9.00 / 8.90 | 33 tok/s | 0.9 s | 7% |
-| `arrakis-xs` | 2 GB | 1.6 GB | 0.5 GB | 8.71 / 8.46 | 56 tok/s | 0.4 s | 12% |
+| `arrakis-l` | 16 GB and more | 9.7 GB | 5.3 GB | **9.55 / 9.61** | 15 tok/s | 1.5 s | 1% |
+| `arrakis-m` | 8 GB | 5.8 GB | 3.4 GB | 9.29 / 9.51 | 26 tok/s | 0.5 s | 2% |
+| `arrakis-s` | 4 GB | 3.0 GB | 1.3 GB | 9.40 / 9.23 | 33 tok/s | 0.9 s | 3% |
+| `arrakis-xs` | 2 GB | 1.7 GB | 0.8 GB | 8.87 / 8.89 | 42 tok/s | 0.5 s | 8% |
 
 - **Grade**: the cause and the advice, 1 to 5 each, given by a judge on episodes of real journals kept apart from
   the training; the bases as they are have 3.6 to 8.9 on the same.
@@ -238,7 +240,10 @@ How to choose:
 - **`arrakis-s` is the default for most servers**: nearly the grade of the larger ones in a third of their memory.
 - **`arrakis-l`** where memory is plenty, a workstation or a host of virtual machines: the best answers, the
   fewest invented, at half the speed.
-- **`arrakis-m`** is as good as `arrakis-s` for twice the memory; it is worth it where its quick first word matters.
+- **`arrakis-m`** is as good as `arrakis-s` for twice the memory; it is worth it where its quick first word matters,
+  and on a CPU of few cores, 4 threads or fewer, where it fits it is the quicker and the better one: Qwen3.5 of
+  `arrakis-s` and `arrakis-xs` reads a long request half as fast as Gemma 4 on the CPU (2 cores, 39 entries: m 105 s,
+  s 162 s, xs 97 s).
 - **`arrakis-xs`** is for a machine of 2 GB alone, a small VM or a board: it answers nearly as well as
   `arrakis-s` in half its memory, but more often says what is not in the entries. Where another machine has the
   memory, `arrakis-s` or `arrakis-l` there over `ssh -R` is better than `arrakis-xs` here.
