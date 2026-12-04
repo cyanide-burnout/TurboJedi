@@ -131,6 +131,7 @@ Any service of the API of OpenAI or of Anthropic does, on this machine or not:
 | vLLM, a server of your own | its `/v1/chat/completions` |
 | Foundation Models of Apple, `fm serve` of macOS 26 | `http://127.0.0.1:1976/v1/chat/completions` with `model = system`, on the server over `ssh -R`; see [The model of your Mac](#the-model-of-your-mac) |
 | OpenAI, Anthropic | `https://api.openai.com/v1/chat/completions`, `https://api.anthropic.com/v1/messages`, with `key` |
+| Ollama Cloud | `https://ollama.com/v1/chat/completions` with `key`; see [Ollama Cloud](#ollama-cloud) |
 | ChatGPT of your plan, Plus or Pro | `https://api.openai.com/v1/responses` with `format = responses` and `token`, written by `arrakis-chatgpt.py`; see [ChatGPT of your plan](#chatgpt-of-your-plan) |
 
 An address that is not of this machine is asked about before the first request: the entries leave it then. A yes is
@@ -182,6 +183,27 @@ plugin tells to sign in again, which is `arrakis-chatgpt.py` once more. The requ
 limit of five hours is shared with Codex and the other apps of the plan. The entries go to OpenAI, so the first request
 asks, as for any other machine. `token` works for another service of OAuth 2 too: a file with `token_url`, `client_id`,
 `access_token`, `refresh_token` and `expires` in seconds of the epoch, `resource` when the service wants it.
+
+## Ollama Cloud
+
+The models Ollama serves on ollama.com, the large open ones, answer a request of the API of OpenAI with a key of your
+account, the plan of Ollama, free for light use, Pro or Max, paying for them; nothing of Ollama is installed:
+
+```
+url   = https://ollama.com/v1/chat/completions
+model = gemma4:31b
+key   = ...
+```
+
+The key is made at [ollama.com/settings/keys](https://ollama.com/settings/keys) and sent as `Authorization: Bearer`,
+`chmod 600` the file then. The model is a name of [ollama.com/api/tags](https://ollama.com/api/tags), the cloud
+models are at [ollama.com/search?c=cloud](https://ollama.com/search?c=cloud). The entries go to ollama.com, so the
+first request asks, as for any other machine; Ollama trains no model on them. The plan limits the requests a session of
+a few hours and a week, not a minute.
+
+`ollama signin` of a local Ollama serves the same models as `gemma4:cloud` at `127.0.0.1:11434`, but then the
+entries leave the machine at an address of this machine, which Arrakis does not ask about: take the address of
+ollama.com instead.
 
 ## A model of your own machine
 
