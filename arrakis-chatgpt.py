@@ -12,13 +12,16 @@
 #   python3 arrakis-chatgpt.py --local                    TurboJedi of this machine, Linux, the default there
 #   py arrakis-chatgpt.py --remote server                 the same of Windows, its ssh of OpenSSH
 #   python3 arrakis-chatgpt.py --remote server --models   the models anew, without a sign-in
+#   python3 arrakis-chatgpt.py --remote server --remove   the two files taken away
 #
 # There, ~/.local/state/turbojedi/chatgpt.conf, 0600, gets the tokens, which the plugin renews by itself from then on,
 # several runs of TurboJedi in turn; ~/.config/turbojedi/arrakis.d/60-chatgpt.conf an engine of the plugin for every
 # model of ChatGPT, [name] of its name, the ones of --model, else the ones chosen of the list of the account. Run
 # again, it signs in anew: when the token of renewal has ended, after 30 days without TurboJedi, or has been given up.
 # With --models it chooses the models again with the token there, when OpenAI has taken some away or added others,
-# and signs in only when that token has ended. The machine of TurboJedi needs no browser, only ssh from here; the
+# and signs in only when that token has ended; --yes asks nothing, it takes the models of before that are still there,
+# else the first one. --remove takes the two files away, the app stays in the settings of ChatGPT until it is removed
+# there. The machine of TurboJedi needs no browser, only ssh from here; the
 # answer of the sign-in comes to 127.0.0.1:1455 of this computer.
 
 import argparse
@@ -248,7 +251,7 @@ def Models(access):
 
 # The models of the engines: the ones of --model, else the ones chosen of the list, the ones of before that are still
 # there offered first
-def Choose(models, wanted, before):
+def Choose(models, wanted, before, quiet):
   slugs = [model['slug'] for model in models]
 
   for name in before:
@@ -272,7 +275,7 @@ def Choose(models, wanted, before):
 
   initial = [str(slugs.index(name) + 1) for name in before if name in slugs] or ['1']
 
-  if not sys.stdin.isatty():
+  if quiet or not sys.stdin.isatty():
     return [slugs[int(index) - 1] for index in initial]
 
   chosen = input('Which ones, numbers apart by spaces or commas [%s]? ' % ' '.join(initial)).strip() or ' '.join(initial)
@@ -341,6 +344,40 @@ def Put(target, tokens, engine):
   return Run(target, script).split()
 
 
+# The two files away, the tokens under the lock the plugin renews them by; a run of TurboJedi keeps the engines until
+# it is started again, and tells to sign in when its token ends
+def Remove(target):
+  script = '\n'.join([
+    'S=%s' % STATE,
+    'C=%s' % CONFIG,
+    'uname -n',
+    'for F in "$S/%s" "$C/%s"' % (TOKENS, ENGINE),
+    'do',
+    '  [ -f "$F" ] || continue',
+    '  if command -v flock > /dev/null 2>&1',
+    '  then',
+    '    flock "$F" rm -f "$F" || exit 1',
+    '  else',
+    '    rm -f "$F" || exit 1',
+    '  fi',
+    '  echo "$F"',
+    'done',
+    '',
+  ])
+
+  output = Run(target, script).splitlines()
+  machine = output.pop(0).strip() if output else ''
+  place = target or 'this machine'
+
+  if output:
+    Say('taken away on %s: %s' % (place, ', '.join(output)))
+  else:
+    Say('nothing of it on %s' % place)
+
+  Say('%s stays among the apps of the account until it is removed in the settings of ChatGPT; TurboJedi running there keeps the engines until it is started again'
+      % (('%s on %s' % (NAME, machine)) if machine else NAME))
+
+
 def main():
   parser = argparse.ArgumentParser(description='Signs in to ChatGPT for the Arrakis plugin of TurboJedi, with the plan of the account.')
   where = parser.add_mutually_exclusive_group()
@@ -348,6 +385,8 @@ def main():
   where.add_argument('--remote', metavar='[USER@]HOST', help='for TurboJedi of a server, over ssh; the user of ssh, you without one')
   parser.add_argument('--model', metavar='NAME', action='append', help='a model of ChatGPT, again for several, else the ones chosen of the list of the account')
   parser.add_argument('--models', action='store_true', help='the models anew with the token there, without a sign-in while it lasts')
+  parser.add_argument('--yes', '-y', action='store_true', help='asks nothing: the models of before that are still there, else the first one')
+  parser.add_argument('--remove', action='store_true', help='takes the tokens and the engines away, the app stays in the settings of ChatGPT')
   arguments = parser.parse_args()
 
   target = arguments.remote
@@ -358,6 +397,12 @@ def main():
   if (target is None) and not sys.platform.startswith('linux'):
     # TurboJedi runs on Linux alone: from macOS or Windows it is a server
     Fail('TurboJedi runs on Linux, from here --remote [USER@]HOST puts it there')
+
+  if arguments.remove:
+    if arguments.model or arguments.models:
+      Fail('--remove takes no models')
+    Remove(target)
+    return
 
   before, chosen, machine = Recall(target)
   # The host of TurboJedi keeps its own name through every sign-in
@@ -394,7 +439,7 @@ def main():
     access = tokens['access_token']
     account = claims.get('email', 'the account')
 
-  models = Choose(Models(access), arguments.model, chosen)
+  models = Choose(Models(access), arguments.model, chosen, arguments.yes)
   lines = None
 
   if tokens:

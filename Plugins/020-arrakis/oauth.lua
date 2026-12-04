@@ -148,6 +148,12 @@ renew = function(file, wait)
   local lock, reason = turbojedi.lock(file.name, { state = true })
 
   if not lock then
+    -- Taken away, by arrakis-chatgpt.py --remove for one: nothing to renew till a sign-in puts it back, notify() tells it
+    if (reason ~= 'busy') and (not read(file)) then
+      if file.timer then file.timer:cancel() end
+      return nil, file.failure
+    end
+
     if reason ~= 'busy' then
       file.failure = reason
       turbojedi.log(('the token of %s is not renewed: %s'):format(file.name, tostring(reason)), { problem = true })

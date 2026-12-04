@@ -9,7 +9,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis-local.sh | sh
 #
-# Options after `sh -s --`: --yes asks nothing, --model NAME takes that model of the manifest, --gpu puts the layers of
+# Options after `sh -s --`: --help tells them, --yes asks nothing, --model NAME takes that model of the manifest, --gpu puts the layers of
 # the model on a GPU (on Linux the model runs on the CPU alone without it, a GPU may be busy with something else),
 # --dry-run tells what would be done and does nothing, --remove takes away all it has set up. Run as root it serves every user of the
 # machine (/opt/arrakis, a unit of systemd, /etc/turbojedi/arrakis.d), as a user that user alone (~/.local/share/arrakis,
@@ -122,7 +122,22 @@ do
     --gpu)     OFFLOAD=1 ;;
     --dry-run) DRY=1 ;;
     --remove)  REMOVE=1 ;;
-    *)         Fail "unknown option $1: --yes, --model NAME, --gpu, --dry-run or --remove" ;;
+    --help|-h)
+      cat << EOF
+Sets up a model of Arrakis on this machine for the plugin of TurboJedi:
+  curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/arrakis-local.sh | sh -s -- OPTIONS
+
+  --yes, -y      asks nothing
+  --model NAME   that model of the manifest, else the best one the memory carries
+  --gpu          the layers of the model on a GPU, on Linux the CPU alone without it
+  --dry-run      tells what would be done and does nothing
+  --remove       takes away all it has set up
+  --help, -h     this
+
+As root for every user of the machine, as a user for that user alone. ARRAKIS_MANIFEST names another manifest.
+EOF
+      exit 0 ;;
+    *)         Fail "unknown option $1: --yes, --model NAME, --gpu, --dry-run, --remove or --help" ;;
   esac
   shift
 done

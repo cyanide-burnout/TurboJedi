@@ -152,6 +152,7 @@ curl -fsSLO https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/a
 python3 arrakis-chatgpt.py --remote server            # TurboJedi of a server, as you are there, or user@server
 python3 arrakis-chatgpt.py --local                    # TurboJedi of this machine, Linux; the default there
 python3 arrakis-chatgpt.py --remote server --models   # the models anew, without a sign-in
+python3 arrakis-chatgpt.py --remote server --remove   # the two files taken away
 ```
 
 On Windows `curl.exe` fetches it and `py arrakis-chatgpt.py --remote server` runs it, with `ssh` of OpenSSH Client,
@@ -173,7 +174,9 @@ writes two files and touches no other:
 TurboJedi takes them at its next start: of several, Choose the model of the Plugins menu switches between them, Status
 tells till when the token holds. OpenAI takes models away and adds others: `--models` shows the list of the account
 again with the token on the server, the models of now marked and the ones gone named, and writes the engines anew
-without a sign-in; only when that token has ended, TurboJedi not run for an hour, it signs in. The token of the renewal lasts
+without a sign-in; only when that token has ended, TurboJedi not run for an hour, it signs in. `--yes` asks nothing, it
+takes the models of before that are still there, else the first one. `--remove` takes the two files away; the app stays
+among the ones of the account until it is removed in the settings of ChatGPT. The token of the renewal lasts
 30 days and is renewed with every token: TurboJedi not run for a month, or the access given up in ChatGPT, and the
 plugin tells to sign in again, which is `arrakis-chatgpt.py` once more. The requests use the plan as ChatGPT does: on Plus the
 limit of five hours is shared with Codex and the other apps of the plan. The entries go to OpenAI, so the first request
@@ -205,7 +208,7 @@ settings. `arrakis.conf` stays as it is. Last, it asks the model once.
 | as a user | `~/.local/share/arrakis` | `arrakis-llama.service` of `systemd --user` | `~/.config/turbojedi/arrakis.d/50-local.conf` |
 | on macOS | `~/.local/share/arrakis` | the launch agent `me.burnaway.arrakis` | none, for a server over `ssh -R` as below |
 
-`sh -s -- --yes` asks nothing, `--model NAME` takes that model of the manifest, `--gpu` puts the layers on a GPU (of
+`sh -s -- --help` tells the options, `--yes` asks nothing, `--model NAME` takes that model of the manifest, `--gpu` puts the layers on a GPU (of
 Vulkan for the release of llama.cpp, the service of root in the groups render and video), `--dry-run` tells the plan
 and does nothing, `--remove` takes away all it has set up, as `installed.txt` of its files tells. Run again, it takes another
 model and keeps the port and the rest. A service of a user runs while the user is logged in, `loginctl enable-linger`
