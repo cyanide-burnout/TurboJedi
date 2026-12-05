@@ -38,6 +38,7 @@
 #include "JediService.h"
 #include "ActionDialogs.h"
 #include "WatchWindow.h"
+#include "JediReport.h"
 #include "JediShadow.h"
 
 #include <time.h>
@@ -470,6 +471,9 @@ void JediApplication::idle()
     // Watches have read, been told about or been looked at: their windows and the indicator once per round
     message(deskTop, evBroadcast, cmJournalWatchesChanged, nullptr);
     statusLine->drawView();
+
+    // And Rex, when it is the terminal
+    ReportWatches();
   }
 
   if (TakeServiceChange())

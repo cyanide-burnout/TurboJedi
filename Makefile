@@ -106,6 +106,7 @@ OBJECTS := \
 	$(SOURCE)/Main/JediStatusLine.o \
 	$(SOURCE)/Main/JediClock.o \
 	$(SOURCE)/Main/JediClipboard.o \
+	$(SOURCE)/Main/JediReport.o \
 	$(SOURCE)/Journal/JournalView.o \
 	$(SOURCE)/Journal/JournalDraw.o \
 	$(SOURCE)/Journal/JournalLoad.o \

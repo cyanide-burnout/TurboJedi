@@ -13,6 +13,7 @@
 #include "JediService.h"
 #include "JediShadow.h"
 #include "JediSettings.h"
+#include "JediReport.h"
 
 #include <time.h>
 #include <errno.h>
@@ -541,6 +542,9 @@ int main(int count, char* const* arguments)
   WriteTerminal("\x1b]2;TurboJedi\x07");
 
   application->run();
+
+  // Rex keeps the watches done and failed after the end of a program, they are of this run alone
+  ClearReports();
 
   if (!last.empty())
   {
