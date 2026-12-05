@@ -21,7 +21,7 @@
 #define REPORT_TITLE        192   // Of title
 
 static int enabled = -1;                            // The terminal is of Rex, unknown before the first round
-static std::map<std::string, std::string> records;  // Reported, the last report of each by its id
+static std::map<std::string, std::string> records;  // Reported, the last report of each by its id with the line it tells
 
 static bool IsEnabled()
 {
@@ -138,8 +138,8 @@ static void WriteReport(const std::string& body)
   (void)length;
 }
 
-// The text of the newest line not read, the one that has raised the list or came after it
-static std::string GetUnreadLine(const JournalWatch* watch)
+// The newest line not read, the one that has raised the list or came after it; nullptr without one
+static const JournalWatchLine* GetUnreadLine(const JournalWatch* watch)
 {
   std::deque<JournalWatchLine>::const_reverse_iterator line;
 
@@ -147,18 +147,21 @@ static std::string GetUnreadLine(const JournalWatch* watch)
   {
     if (line->unread)
     {
-      return line->text;
+      return &(*line);
     }
   }
 
-  return watch->status;
+  return nullptr;
 }
 
 void ReportWatches()
 {
   std::string id;
   std::string text;
+  std::string body;
   const char* state;
+  uint64_t number;
+  const JournalWatchLine* line;
   std::map<std::string, std::string> wanted;
   std::map<std::string, std::string>::iterator record;
 
@@ -173,23 +176,28 @@ void ReportWatches()
         ((watch->state == WATCH_STOPPED) && (watch->saved.empty())))
     {
       // A watch of a layout whose plugin is not there is not news
-      state = "error";
-      text  = watch->reason;
+      state  = "error";
+      text   = watch->reason;
+      number = 0;
     }
     else if ((watch->state != WATCH_REMOVED) &&
              (watch->raised))
     {
-      state = "done";
-      text  = GetUnreadLine(watch);
+      line   = GetUnreadLine(watch);
+      state  = "done";
+      text   = (line != nullptr) ? line->text : watch->status;
+      number = (line != nullptr) ? line->number : 0;
     }
     else
     {
       continue;
     }
 
+    // Rex drops a record done once the user is back in the tab and presses a key, TurboJedi is not told: a new line
+    // goes again though its text is the same
     id         = "watch/" + std::to_string(watch->number);
     wanted[id] =
-      std::string("state=") + state + ":id=" + id + ":app=" REPORT_APPLICATION +
+      std::to_string(number) + ";state=" + state + ":id=" + id + ":app=" REPORT_APPLICATION +
       ":title=" + EncodeBase64(MakeLine(watch->title, REPORT_TITLE)) +
       ":msg=" + EncodeBase64(MakeLine(text, REPORT_TEXT));
   }
@@ -215,8 +223,9 @@ void ReportWatches()
 
     if (last != item.second)
     {
-      // Each report replaces its record whole
-      WriteReport(item.second);
+      // Each report replaces its record whole; the number of the line goes before it
+      body = item.second.substr(item.second.find(';') + 1);
+      WriteReport(body);
       last = item.second;
     }
   }
