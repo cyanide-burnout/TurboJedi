@@ -67,7 +67,8 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
 - Watches of plugins: entries of a filter as they come, a status and lines of each in a list, F12; Watch 1/3 * in the
   status line tells about new ones, an important one brings the list up with a bell. In a terminal of
   [Rex](https://www.superlogical.com/rex) the tab of TurboJedi tells about it too, and about a watch that has failed,
-  while you are in another one; kitty, iTerm2, Ghostty, WezTerm, foot and GNOME Terminal show a notification of it.
+  while you are in another one; kitty, iTerm2, Ghostty, WezTerm, foot and GNOME Terminal show a notification of it,
+  and the title of the window counts them in any terminal, TurboJedi (2).
   While TurboJedi waits with a dialog, for a journal or for an answer to a plugin, Ghostty, kitty and iTerm2 show a
   progress bar of it
 - Arrakis, a client of LLMs: Explain this entry, Explain N marked entries or the errors of a window, Ask Arrakis about
