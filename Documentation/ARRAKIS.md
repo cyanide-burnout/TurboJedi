@@ -7,8 +7,11 @@ in a window, stays in a watch "Arrakis N" of F12, and the entries it names are l
 The request waits for the answer in a window with the seconds so far and Cancel, the journal windows go on behind it.
 
 Without marking anything, Explain the errors of the window of arrakis in the Plugins menu sends the errors among what
-the window shows, its filter and its time, the newest when there are too many. Status of arrakis there tells the
-settings in effect and the files they come from, and sends a short request to see that the service answers.
+the window shows, its filter and its time, the newest when there are too many. Ask... there takes a question of your
+own about the journal of the window, what has happened to a service overnight for one, and sends it with the newest
+entries the window shows within `budget`; a model with tools reads the rest of what it needs by itself. Status of
+arrakis there tells the settings in effect and the files they come from, and sends a short request to see that the
+service answers.
 
 A list of bookmarks has Ask Arrakis about them, see [BOOKMARKS.md](BOOKMARKS.md): the bookmarks with their times,
 topics and comments and the copies of their entries, the model asked what they have in common, whether what they have
@@ -38,12 +41,12 @@ while it reads, and Cancel of the reading cancels the request. The calls and wha
 conversation, the questions about the answer go with them.
 
 At the end of an answer the model may suggest up to three windows to look further in, the errors of a unit this hour
-for one: they are lines of the watch, `» title`, and a list under the answer on the screen, Windows to open or ask
-about, between the text and the line for a question, Tab or Alt-W goes there. Enter on one, there or in the watch, offers
-Open the window, of the journal the job has been made in, with the columns and highlighting of its window, and Ask
-Arrakis about it: the entries of the window, read as `read_journal` reads them, go to the model as a question of the
-conversation, a model without tools gets them as well, and its answer comes with a line for the next question and
-windows of its own, the next step of the investigation.
+for one: a list under the answer, Windows to open or ask about, between the text and the line for a question, Alt-W
+goes there, and the answer brought back from its watch has it too. Enter on one offers Open the window, of the journal
+the job has been made in, with the columns and highlighting of its window, and Ask Arrakis about it: the entries of
+the window, read as `read_journal` reads them, go to the model as a question of the conversation, a model without
+tools gets them as well, and its answer comes with a line for the next question and windows of its own, the next step
+of the investigation.
 
 ## Settings
 

@@ -65,6 +65,19 @@ function M.errors()
   analyze(items, ('%d errors of the window'):format(#items))
 end
 
+-- A question of the user about the journal of the window, with its newest entries within the budget: a model with
+-- tools reads the rest of what it needs by itself
+function M.ask()
+  local question = turbojedi.input('~Q~uestion about the journal of the window')
+  if (not question) or (not question:find('%S')) then return end
+
+  local found = turbojedi.query({ window = true, limit = ERRORS })
+  local items = { }
+  for position = #found, 1, -1 do items[#items + 1] = found[position] end
+
+  analyze(items, request.clip(question, 40), nil, { question = question })
+end
+
 -- What Arrakis has read and from where, and a short request to the service to see that it answers; no entry goes along
 function M.status()
   local engine = settings.chosen()

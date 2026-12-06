@@ -3,7 +3,7 @@
 -- Artem Prilutskiy, 2026
 
 -- A job: a request in a watch of its own, its answer there and on the screen, the entries the answer names as lines that
--- go to them, the windows it suggests as lines that open them, and the questions about the answer with the whole
+-- go to them, the windows it suggests in its dialog, and the questions about the answer with the whole
 -- conversation of the job. Before it answers the model may read more of the journal with the tools it is given
 
 local plugin   = (...):match('^[^.]+')
@@ -67,7 +67,7 @@ local function ask(job)
 end
 
 -- The answer has come: its text in the watch and on the screen, the entries it names as lines that go to them, the
--- windows it suggests as lines that open them or ask about them. The window shows it, so the lines come read and the watch does not call
+-- windows it suggests kept for its dialog. The window shows it, so the lines come read and the watch does not call
 -- for attention. asked is the line of the question that gets the index of its answer
 local function done(code, body, more, job, mark, asked)
   local engine = job.settings
@@ -93,18 +93,13 @@ local function done(code, body, more, job, mark, asked)
   local index   = #job.messages
   local cleaned, windows = tools.windows(text)
 
-  -- The entries the answer names first, then the windows, then the answer: the newest line is on top, the answer over
-  -- what it is about
+  -- The entries the answer names first, then the answer: the newest line is on top, the answer over what it is about
   for found in cleaned:gmatch('%[(%d+)%]') do
     local entry = tonumber(found)
     if job.items[entry] and not job.named[entry] then
       job.named[entry] = true
       job.watch:add(('[%d] %s'):format(entry, line(job.items[entry])), job.items[entry], { quiet = true })
     end
-  end
-
-  for _, window in ipairs(windows) do
-    job.watch:add('» ' .. window.title, nil, { quiet = true, action = function() look(job, window) end })
   end
 
   -- Enter or a double click on the answer in the watch brings it back with a line for a question and its windows

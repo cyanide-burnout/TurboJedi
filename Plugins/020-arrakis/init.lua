@@ -5,7 +5,8 @@
 -- Arrakis: entries explained by a language model behind an HTTP API of the format of OpenAI (llama-server, Ollama,
 -- vLLM, colibri, OpenAI) or of Anthropic. On Arrakis they mine the spice, here the sense of the journal. Actions explains
 -- the entry under the cursor or the marked ones; the Plugins menu explains the errors among what the window shows
--- without marking them, and tells the settings in effect and asks the service whether it answers.
+-- without marking them, takes a question of the user about the journal of the window, and tells the settings in
+-- effect and asks the service whether it answers.
 --
 -- Nothing happens without a file of settings: /etc/turbojedi/arrakis.conf of root for every user, then
 -- ~/.config/turbojedi/arrakis.conf of the user over it; run by sudo, the one of the user of sudo over both, settings and
@@ -81,6 +82,7 @@ if #settings.engines > 1 then
 end
 
 turbojedi.on('menu', 'Explain the errors of the window', menu.errors)
+turbojedi.on('menu', 'Ask...', menu.ask)
 turbojedi.on('menu', 'Status', menu.status)
 
 -- An item of a list of bookmarks, Bookmarks.items of the globals the plugins share
