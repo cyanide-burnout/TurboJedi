@@ -84,6 +84,16 @@ local function engine(common, section, name, files, where)
   settings.timeout = tonumber(settings.timeout) or 600
   settings.tokens  = tonumber(settings.tokens)
 
+  -- Tools the model calls to read more of the journal by itself: the services of Anthropic and of OpenAI take them, a
+  -- server of a model on this side only when it is started for them, and a model taught on prompt of its own knows none
+  local tools = settings.tools and settings.tools:lower()
+
+  if tools and (tools ~= 'yes') and (tools ~= 'no') then
+    error(('%s%s has tools = %s, yes or no'):format(where, name and (', the engine ' .. name .. ' there,') or '', settings.tools))
+  end
+
+  settings.tools = (tools == 'yes') or ((tools == nil) and (settings.format ~= 'openai') and (settings.prompt == nil))
+
   if settings.prompt then
     -- Instructions of one's own, the ones a model has been taught on
     local file = io.open(settings.prompt)

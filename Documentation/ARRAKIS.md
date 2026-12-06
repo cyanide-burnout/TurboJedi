@@ -28,6 +28,19 @@ and a model that thinks first needs more of them. Enter or a double click on an 
 lines of its watch in F12 brings it back; the questions and the answers are lines there as well. Every job starts on
 its own, the model remembers nothing of the others.
 
+Before it answers, the model may read more of the journal of the window by itself: `read_journal` gives it the entries
+of a filter of its own, a unit, a program, other fields, a level, a text, a time, or the ones around an entry it has
+been given; `field_values` the values of a field, as `journalctl -F` tells them, the units or the boots. It reads
+nothing else and changes nothing. The entries it reads go on with the numbers of the request, so an answer names them
+the same way and they become lines of the watch as well; `budget` bounds each reading as it bounds the request. A
+model makes 8 turns of calls at most for one answer, then answers with what it has; the status of the watch tells
+while it reads, and Cancel of the reading cancels the request. The calls and what they have read stay in the
+conversation, the questions about the answer go with them.
+
+At the end of an answer the model may suggest up to three windows to look further in, the errors of a unit this hour
+for one: they are lines of the watch, `» title`, and Enter on one opens the window, of the journal the job has been
+made in, with the columns and highlighting of its window. The answer on the screen lists them under it.
+
 ## Settings
 
 Nothing happens without a file: `/etc/turbojedi/arrakis.conf` of root for every user, `~/.config/turbojedi/arrakis.conf`
@@ -56,13 +69,18 @@ tokens   = 2048
 prompt   = /etc/turbojedi/arrakis.prompt
 # every answer with its request as a line of JSON, to teach a model of your own on
 record   = /var/tmp/arrakis.jsonl
+# the model reads the journal by itself before it answers: yes for anthropic and responses,
+# no for openai, where a server of your own takes them only when started for them, and for prompt
+tools    = yes
 ```
 
 A line is `key = value` to its end, a comment is a line of its own that starts with `#`. `prompt` and `record` are for a
 model of your own: `record` keeps what a large model has answered on your journals, a set to teach a small one on, and
 `prompt` gives that small one the instructions it has been taught with; the ones built in are
 `prompts/instructions.txt` of `020-arrakis/`, the file to start from. The record holds the entries: it is made with 0600, and
-written only when it is a file of the user alone, not a link. Under `sudo`, `prompt` and `record` of your own file
+written only when it is a file of the user alone, not a link. The record keeps the first request of a job and its answer, the
+readings of the tools and the questions after it left out. `prompt` of your own goes without the windows of the
+instructions built in, `prompts/windows.txt`: add its text to your file when your model has been taught it. Under `sudo`, `prompt` and `record` of your own file
 are left out, and the console tells so: root reads and writes no path a user names, give them in
 `/etc/turbojedi/arrakis.conf` then.
 

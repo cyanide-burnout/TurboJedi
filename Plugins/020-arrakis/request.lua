@@ -7,8 +7,12 @@
 -- entries the lines of listing()
 
 local plugin   = (...):match('^[^.]+')
-local cjson    = require('cjson')
 local settings = require(plugin .. '.settings')
+
+-- Of its own, the decoded lists of an answer marked: the turn of a model goes back to it with its tool calls, and an empty
+-- list of it stays a list
+local cjson = require('cjson').new()
+cjson.decode_array_with_array_mt(true)
 
 local M = { }
 
@@ -16,8 +20,10 @@ M.TOKENS = 2048    -- Of an answer, Anthropic wants it said: a few sentences of 
 
 local LEVELS = { [0] = 'EMERG', 'ALERT', 'CRIT', 'ERR', 'WARNING', 'NOTICE', 'INFO', 'DEBUG' }
 
--- The instructions of the package; prompt of the settings takes their place
+-- The instructions of the package; prompt of the settings takes their place, and the windows a model may suggest go
+-- along only with the ones of the package
 local INSTRUCTIONS = assert(turbojedi.resource('prompts/instructions.txt')):gsub('%s+$', '')
+local WINDOWS      = assert(turbojedi.resource('prompts/windows.txt')):gsub('%s+$', '')
 
 -- A field the journal has several times is a list, the first value tells enough here
 function M.first(value)
@@ -62,29 +68,73 @@ local function listing(engine, items)
   return table.concat(lines, '\n')
 end
 
--- The request of the format of the service: the instructions and the messages so far, the last one of the user
-function M.send(engine, system, messages)
+-- The request of the format of the service: the instructions and the messages so far, the last one of the user or the
+-- results of tools. tools are the ones the model may call, { name, description, parameters } of JSON Schema; last
+-- tells it to answer without them once it has had its share
+function M.send(engine, system, messages, tools, last)
   local headers = { ['Content-Type'] = 'application/json' }
   local body
+  local offered = { }
 
   if engine.format == 'anthropic' then
     headers['anthropic-version'] = '2023-06-01'
     if engine.key then headers['x-api-key'] = engine.key end
     body = { model = engine.model, max_tokens = engine.tokens or M.TOKENS, stream = false, system = system,
              messages = messages }
+    for index, tool in ipairs(tools or { }) do
+      offered[index] = { name = tool.name, description = tool.description, input_schema = tool.parameters }
+    end
+    if tools then body.tools, body.tool_choice = offered, { type = last and 'none' or 'auto' } end
   elseif engine.format == 'responses' then
     -- The token of a sign-in, oauth.ready() has renewed it, or a key; the plan of ChatGPT takes nothing but a stream
     if engine.access or engine.key then headers.Authorization = 'Bearer ' .. (engine.access or engine.key) end
     body = { model = engine.model, instructions = system, input = messages, store = false, stream = true,
              max_output_tokens = engine.tokens }
+    for index, tool in ipairs(tools or { }) do
+      offered[index] = { type = 'function', name = tool.name, description = tool.description, parameters = tool.parameters,
+                         strict = false }
+    end
+    if tools then
+      -- Nothing is kept by the service: the thinking before a call goes back with it, encrypted
+      body.tools, body.tool_choice, body.include = offered, last and 'none' or 'auto', { 'reasoning.encrypted_content' }
+    end
   else
     if engine.key then headers.Authorization = 'Bearer ' .. engine.key end
     -- The whole answer at once: some servers stream when not told, fm serve of macOS for one
     body = { model = engine.model, max_tokens = engine.tokens, stream = false,
              messages = { { role = 'system', content = system }, table.unpack(messages) } }
+    for index, tool in ipairs(tools or { }) do
+      offered[index] = { type = 'function', ['function'] = { name = tool.name, description = tool.description,
+                                                              parameters = tool.parameters } }
+    end
+    if tools then body.tools, body.tool_choice = offered, last and 'none' or 'auto' end
   end
 
   return { url = engine.url, method = 'POST', headers = headers, body = cjson.encode(body), timeout = engine.timeout }
+end
+
+-- The messages that give the results of the calls back, one text for each call: Anthropic takes them in one message of
+-- the user, OpenAI in one message of a tool each, Responses as items of the input
+function M.results(engine, calls, texts)
+  local messages = { }
+
+  if engine.format == 'anthropic' then
+    local parts = { }
+    for index, call in ipairs(calls) do
+      parts[index] = { type = 'tool_result', tool_use_id = call.id, content = texts[index] }
+    end
+    messages[1] = { role = 'user', content = parts }
+  elseif engine.format == 'responses' then
+    for index, call in ipairs(calls) do
+      messages[index] = { type = 'function_call_output', call_id = call.id, output = texts[index] }
+    end
+  else
+    for index, call in ipairs(calls) do
+      messages[index] = { role = 'tool', tool_call_id = call.id, content = texts[index] }
+    end
+  end
+
+  return messages
 end
 
 -- A text cut to most characters of UTF-8, never in the middle of one, … told where it is cut
@@ -93,12 +143,12 @@ function M.clip(text, most)
   return (cut and (cut <= #text)) and (text:sub(1, cut - 1) .. '…') or text
 end
 
--- The first request of a job, the instructions and the entries it has been made of; focus is the number of the entry
+-- The instructions and the first message of a job, of the entries it has been made of; focus is the number of the entry
 -- chosen when the ones before it are only what has led to it. Another plugin may tell more: notes before the entries,
 -- within the budget as well, and the question after them
 function M.request(engine, items, focus, extra)
   local tongue = settings.language(engine)
-  local system = (engine.instructions or INSTRUCTIONS):gsub('{language}', function() return tongue end)
+  local system = (engine.instructions or (INSTRUCTIONS .. '\n\n' .. WINDOWS)):gsub('{language}', function() return tongue end)
   local user   = listing(engine, items)
   local notes  = extra and extra.notes
 
@@ -116,7 +166,7 @@ function M.request(engine, items, focus, extra)
   end
 
   user = user .. '\n\nAnswer in ' .. tongue .. '.'
-  return M.send(engine, system, { { role = 'user', content = user } }), system, user
+  return system, user
 end
 
 -- An answer with its request as a line of JSON of the file of record, for teaching a model of one's own: the entries are
@@ -143,6 +193,7 @@ local function streamed(code, body)
   end
 
   local parts = { }
+  local items = { }
   local ended
   local reason
   local failure
@@ -155,6 +206,9 @@ local function streamed(code, body)
 
       if (event.type == 'response.output_text.delta') and (type(event.delta) == 'string') then
         parts[#parts + 1] = event.delta
+      elseif (event.type == 'response.output_item.done') and (type(event.item) == 'table') then
+        -- The items of the turn, the thinking and the calls of tools among them
+        items[#items + 1] = event.item
       elseif event.type == 'response.completed' then
         ended = 'completed'
       elseif event.type == 'response.incomplete' then
@@ -176,7 +230,61 @@ local function streamed(code, body)
     return nil, ('%d, the stream has ended before the answer: %s'):format(code, body:sub(1, 200))
   end
 
-  return table.concat(parts), reason or ended, reason == 'max_output_tokens'
+  return table.concat(parts), reason or ended, reason == 'max_output_tokens', items
+end
+
+-- The calls of tools of a turn: { id, name, arguments } with the arguments decoded, the ones that do not decode as {}
+local function call(id, name, arguments)
+  if type(arguments) == 'string' then
+    local decoded, value = pcall(cjson.decode, arguments)
+    arguments = (decoded and (type(value) == 'table')) and value or { }
+  end
+  return { id = id, name = name, arguments = (type(arguments) == 'table') and arguments or { } }
+end
+
+-- The calls of tools of an answer and the turn of the model as messages of the conversation, which go back with their
+-- results; nil when the model answers without them
+function M.calls(engine, code, body)
+  if (code < 200) or (code > 299) then return nil end
+
+  if engine.format == 'responses' then
+    local _, _, _, items = streamed(code, body)
+    local calls = { }
+    for _, item in ipairs(items or { }) do
+      if item.type == 'function_call' then calls[#calls + 1] = call(item.call_id, item.name, item.arguments) end
+    end
+    -- The turn without its message of text, the answer is not done yet
+    local turn = { }
+    for _, item in ipairs(items or { }) do
+      if (item.type == 'reasoning') or (item.type == 'function_call') then turn[#turn + 1] = item end
+    end
+    return (#calls > 0) and calls or nil, turn
+  end
+
+  local decoded, data = pcall(cjson.decode, body)
+  if (not decoded) or (type(data) ~= 'table') then return nil end
+
+  if engine.format == 'anthropic' then
+    local calls = { }
+    for _, part in ipairs(type(data.content) == 'table' and data.content or { }) do
+      if (type(part) == 'table') and (part.type == 'tool_use') then calls[#calls + 1] = call(part.id, part.name, part.input) end
+    end
+    return (#calls > 0) and calls or nil, { { role = 'assistant', content = data.content } }
+  end
+
+  local choice  = (type(data.choices) == 'table') and data.choices[1]
+  local message = (type(choice) == 'table') and choice.message
+  local calls   = { }
+
+  for _, item in ipairs((type(message) == 'table') and (type(message.tool_calls) == 'table') and message.tool_calls or { }) do
+    if (type(item) == 'table') and (type(item['function']) == 'table') then
+      calls[#calls + 1] = call(item.id, item['function'].name, item['function'].arguments)
+    end
+  end
+
+  if #calls == 0 then return nil end
+  return calls, { { role = 'assistant', content = (type(message.content) == 'string') and message.content or cjson.null,
+                    tool_calls = message.tool_calls } }
 end
 
 -- The text of an answer, or nil and why there is none

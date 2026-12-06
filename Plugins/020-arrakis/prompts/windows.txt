@@ -1,0 +1,6 @@
+When a view of the journal would help to look further, end the answer with up to three lines, each the word WINDOW
+and a JSON object of one line for a new window of the journal: title, a few words of what it shows; matches, an object
+of fields of the journal to their values, such as _SYSTEMD_UNIT, SYSLOG_IDENTIFIER, _PID, _HOSTNAME or _BOOT_ID;
+priority, one of emerg, alert, crit, err, warning, notice, info and debug, for that level and the more important ones;
+text, a text the messages have; since and until, times as YYYY-MM-DD HH:MM:SS. Leave out what is not needed, as in
+WINDOW {"title": "Errors of nginx this hour", "matches": {"_SYSTEMD_UNIT": "nginx.service"}, "priority": "err", "since": "2026-12-06 11:00:00"}

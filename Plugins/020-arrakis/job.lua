@@ -3,12 +3,14 @@
 -- Artem Prilutskiy, 2026
 
 -- A job: a request in a watch of its own, its answer there and on the screen, the entries the answer names as lines that
--- go to them, and the questions about the answer with the whole conversation of the job
+-- go to them, the windows it suggests as lines that open them, and the questions about the answer with the whole
+-- conversation of the job. Before it answers the model may read more of the journal with the tools it is given
 
 local plugin   = (...):match('^[^.]+')
 local settings = require(plugin .. '.settings')
 local request  = require(plugin .. '.request')
 local oauth    = require(plugin .. '.oauth')
+local tools    = require(plugin .. '.tools')
 
 local line, send, answer = request.line, request.send, request.answer
 
@@ -20,63 +22,104 @@ local number = 0
 local CUT = '...\n\n(Cut at the limit of tokens: tokens of arrakis.conf gives more.)'
 
 local function shown(job, index)
-  return job.messages[index].content .. (job.cut[index] and CUT or '')
+  return job.shown[index] .. (job.cut[index] and CUT or '')
 end
 
 local converse
 
 -- A failure in the watch and on the screen; the window has told it, so the line comes read. A question that has no
--- answer is not a part of the conversation
-local function failed(job, text)
-  if job.messages and (job.messages[#job.messages].role == 'user') then
-    table.remove(job.messages)
-  end
-
-  job.watch:status(job.messages and 'done, the last question failed' or 'failed')
+-- answer is not a part of the conversation, nor are the calls of tools made for it
+local function failed(job, text, mark)
+  while #job.messages > mark do table.remove(job.messages) end
+  job.watch:status(job.last and 'done, the last question failed' or 'failed')
   job.watch:add(text, nil, { quiet = true })
   turbojedi.message(text, 'Arrakis')
 end
 
--- The answer has come: its text in the watch and on the screen, the entries it names as lines that go to them. The
--- window shows it, so the lines come read and the watch does not call for attention
-local function done(code, body, more, job)
+-- The answer to the conversation so far, each request waited for in a dialog with the seconds and Cancel. Before it the
+-- model may call the tools, ROUNDS turns of calls at most: their results go back in the conversation and it asks again,
+-- the last time with the tools refused, so that it answers with what it has. nil and cancel when cancelled
+local function ask(job)
+  local engine  = job.settings
+  local offered = engine.tools and tools.TOOLS or nil
+  local round   = 0
+
+  while true do
+    job.watch:status(('working at %s'):format(engine.host))
+    local code, body, more = turbojedi.fetch(send(engine, job.system, job.messages, offered, round == tools.ROUNDS))
+    if (not code) or (not offered) or (round == tools.ROUNDS) then return code, body, more end
+
+    local calls, turn = request.calls(engine, code, body)
+    if not calls then return code, body, more end
+
+    round = round + 1
+    for _, message in ipairs(turn) do job.messages[#job.messages + 1] = message end
+
+    local texts = { }
+    for index, call in ipairs(calls) do
+      job.watch:status(('reading the journal for %s'):format(engine.host))
+      texts[index] = tools.run(job, call)
+      if not texts[index] then return nil, 'cancel' end
+    end
+
+    for _, message in ipairs(request.results(engine, calls, texts)) do job.messages[#job.messages + 1] = message end
+  end
+end
+
+-- The answer has come: its text in the watch and on the screen, the entries it names as lines that go to them, the
+-- windows it suggests as lines that open them. The window shows it, so the lines come read and the watch does not call
+-- for attention. asked is the line of the question that gets the index of its answer
+local function done(code, body, more, job, mark, asked)
   local engine = job.settings
   local host   = engine.host
 
   if not code then
-    failed(job, ('No answer from %s: %s, %s'):format(host, tostring(body), tostring(more)))
+    failed(job, ('No answer from %s: %s, %s'):format(host, tostring(body), tostring(more)), mark)
     return
   end
 
   local text, failure, cut = answer(engine, code, body)
 
   if not text then
-    failed(job, ('%s has answered %s'):format(host, failure))
+    failed(job, ('%s has answered %s'):format(host, failure), mark)
     return
   end
 
-  if not job.messages then
-    -- The first answer: the record is of single requests, the way a model of one's own is taught
-    job.messages = { { role = 'user', content = job.user } }
-    job.named    = { }
-    job.cut      = { }
-    if engine.record then request.keep(job, text) end
-  end
+  -- The record is of single requests, the way a model of one's own is taught: the first one and its answer
+  if (not job.last) and engine.record then request.keep(job, text) end
 
   job.messages[#job.messages + 1] = { role = 'assistant', content = text }
 
-  -- The entries the answer names first, then the answer: the newest line is on top, the answer over what it is about
-  for found in text:gmatch('%[(%d+)%]') do
-    local index = tonumber(found)
-    if job.items[index] and not job.named[index] then
-      job.named[index] = true
-      job.watch:add(('[%d] %s'):format(index, line(job.items[index])), job.items[index], { quiet = true })
+  local index   = #job.messages
+  local cleaned, windows = tools.windows(text)
+
+  -- The entries the answer names first, then the windows, then the answer: the newest line is on top, the answer over
+  -- what it is about
+  for found in cleaned:gmatch('%[(%d+)%]') do
+    local entry = tonumber(found)
+    if job.items[entry] and not job.named[entry] then
+      job.named[entry] = true
+      job.watch:add(('[%d] %s'):format(entry, line(job.items[entry])), job.items[entry], { quiet = true })
     end
   end
 
+  local titles = { }
+
+  for _, window in ipairs(windows) do
+    titles[#titles + 1] = '» ' .. window.title
+    job.watch:add('» ' .. window.title, nil, { quiet = true, action = function() tools.open(window) end })
+  end
+
+  if #titles > 0 then
+    cleaned = ('%s\n\nWindows to open, lines of %s in F12:\n%s'):format(cleaned, job.title, table.concat(titles, '\n'))
+  end
+
   -- Enter or a double click on the answer in the watch brings it back with a line for a question
-  local index = #job.messages
-  job.cut[index] = cut
+  job.shown[index] = cleaned
+  job.cut[index]   = cut
+  job.last         = index
+  if asked then asked.index = index end
+
   job.watch:status('done')
   job.watch:add(shown(job, index), nil, { quiet = true, action = function() converse(job, index) end })
 
@@ -84,41 +127,39 @@ local function done(code, body, more, job)
 end
 
 -- An answer of a job, the last one without the index of its message, with a line for a question under it: the question
--- goes with the whole conversation of the job, the entries, the answers and the questions before it, and its answer
--- comes the same way
+-- goes with the whole conversation of the job, the entries, the calls of tools, the answers and the questions before
+-- it, and its answer comes the same way
 converse = function(job, index)
   local engine   = job.settings
-  local chosen   = job.messages[index or #job.messages]
-  local text     = shown(job, (chosen and (chosen.role == 'assistant')) and (index or #job.messages) or #job.messages)
-  local question = turbojedi.message(text, job.title, { input = '~Q~uestion about the answer' })
+  local question = turbojedi.message(shown(job, index or job.last), job.title, { input = '~Q~uestion about the answer' })
   if not question then return end
 
-  job.messages[#job.messages + 1] = { role = 'user', content = question .. '\n\nAnswer in ' .. settings.language(engine) .. '.' }
+  local mark = #job.messages
+  job.messages[mark + 1] = { role = 'user', content = question .. '\n\nAnswer in ' .. settings.language(engine) .. '.' }
 
-  -- The question in the watch brings its answer back, the one that comes next
-  local following = #job.messages + 1
-  local asked = job.watch:add('? ' .. question, nil, { quiet = true, action = function() converse(job, following) end })
+  -- The question in the watch brings its answer back, once it has come
+  local asked = { }
+  local added = job.watch:add('? ' .. question, nil, { quiet = true, action = function() converse(job, asked.index) end })
 
   -- The token of a sign-in renewed when it ends soon
   local ready, reason = oauth.ready(engine)
 
   if not ready then
-    failed(job, ('No request to %s: %s'):format(engine.host, tostring(reason)))
+    failed(job, ('No request to %s: %s'):format(engine.host, tostring(reason)), mark)
     return
   end
-  -- The answer is waited for in a dialog with the seconds and Cancel, the conversation goes on from it
-  job.watch:status(('working at %s'):format(engine.host))
-  local code, body, more = turbojedi.fetch(send(engine, job.system, job.messages))
+
+  local code, body, more = ask(job)
 
   if (not code) and (body == 'cancel') then
     -- The question goes, from the conversation and from the watch; the answers before it stay to ask about
-    table.remove(job.messages)
-    job.watch:delete(asked)
+    while #job.messages > mark do table.remove(job.messages) end
+    job.watch:delete(added)
     job.watch:status('done, the last question cancelled')
     return
   end
 
-  done(code, body, more, job)
+  done(code, body, more, job, mark, asked)
 end
 
 -- A request of a job waits for its answer in a window with the seconds so far and Cancel, the windows go on meanwhile
@@ -136,19 +177,18 @@ function M.analyze(items, what, focus, extra)
   local title = ('Arrakis %d%s: %s'):format(number, engine.name and (' (' .. engine.name .. ')') or '', what or (#items .. ' entries'))
   local watch = turbojedi.watch({ title = title })
 
-  local query, system, user = request.request(engine, items, focus, extra)
+  local system, user = request.request(engine, items, focus, extra)
   local job = { number = number, title = title, items = items, watch = watch, system = system, user = user,
-                settings = engine }
+                settings = engine, messages = { { role = 'user', content = user } }, named = { }, shown = { }, cut = { } }
 
-  watch:status(('working at %s'):format(engine.host))
-  local code, body, more = turbojedi.fetch(query)
+  local code, body, more = ask(job)
 
   if (not code) and (body == 'cancel') then
     watch:status('cancelled')
     return
   end
 
-  done(code, body, more, job)
+  done(code, body, more, job, 0)
 end
 
 return M
