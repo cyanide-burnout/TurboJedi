@@ -384,7 +384,7 @@ bool AskActionText(const char* title, const std::string& text, const std::string
   char data[INPUT_LENGTH + 1];
 
   // As wide as the desktop lets a text be read, as high as its rows, the list and the line under them need, a blank row
-  // between the text and them; the list shows 5 items at most and scrolls past them
+  // between the text and them and one between the list and the line; the list shows 5 items at most and scrolls past them
   desktop = TProgram::deskTop->getExtent();
   width   = std::min(100, desktop.b.x - 4);
 
@@ -395,7 +395,7 @@ bool AskActionText(const char* title, const std::string& text, const std::string
 
   width   = std::max(width, std::min(40, desktop.b.x));
   shown   = std::min<int>(items.size(), 5);
-  under   = shown ? (shown + 1) : 0;
+  under   = shown ? (shown + 2) : 0;
   rows    = Wrap(Split(text), width - 5);
   height  = std::max(std::min((int)rows.size() + 9 + under, desktop.b.y - 2), std::min(12 + under, desktop.b.y));
   dialog  = new AnswerDialog(TRect(0, 0, width, height), title, text);
@@ -410,12 +410,12 @@ bool AskActionText(const char* title, const std::string& text, const std::string
 
   if (shown > 0)
   {
-    side = ((int)items.size() > shown) ? new TScrollBar(TRect(width - 3, height - 7 - shown, width - 2, height - 7)) : nullptr;
-    list = new ChoiceList(TRect(3, height - 7 - shown, width - 3, height - 7), side, items);
+    side = ((int)items.size() > shown) ? new TScrollBar(TRect(width - 3, height - 8 - shown, width - 2, height - 8)) : nullptr;
+    list = new ChoiceList(TRect(3, height - 8 - shown, width - 3, height - 8), side, items);
 
     if (side != nullptr) dialog->insert(side);
     dialog->insert(list);
-    dialog->insert(new TLabel(TRect(2, height - 8 - shown, width - 2, height - 7 - shown), label.c_str(), list));
+    dialog->insert(new TLabel(TRect(2, height - 9 - shown, width - 2, height - 8 - shown), label.c_str(), list));
     dialog->list = list;
   }
 
