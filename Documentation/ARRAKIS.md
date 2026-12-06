@@ -38,7 +38,8 @@ while it reads, and Cancel of the reading cancels the request. The calls and wha
 conversation, the questions about the answer go with them.
 
 At the end of an answer the model may suggest up to three windows to look further in, the errors of a unit this hour
-for one: they are lines of the watch, `» title`, and the answer on the screen lists them under it. Enter on one offers
+for one: they are lines of the watch, `» title`, and a list under the answer on the screen, Windows to open or ask
+about, between the text and the line for a question, Tab or Alt-W goes there. Enter on one, there or in the watch, offers
 Open the window, of the journal the job has been made in, with the columns and highlighting of its window, and Ask
 Arrakis about it: the entries of the window, read as `read_journal` reads them, go to the model as a question of the
 conversation, a model without tools gets them as well, and its answer comes with a line for the next question and

@@ -103,19 +103,13 @@ local function done(code, body, more, job, mark, asked)
     end
   end
 
-  local titles = { }
-
   for _, window in ipairs(windows) do
-    titles[#titles + 1] = '» ' .. window.title
     job.watch:add('» ' .. window.title, nil, { quiet = true, action = function() look(job, window) end })
   end
 
-  if #titles > 0 then
-    cleaned = ('%s\n\nWindows to open or to ask about, lines of %s in F12:\n%s'):format(cleaned, job.title, table.concat(titles, '\n'))
-  end
-
-  -- Enter or a double click on the answer in the watch brings it back with a line for a question
-  job.shown[index] = cleaned
+  -- Enter or a double click on the answer in the watch brings it back with a line for a question and its windows
+  job.shown[index]   = cleaned
+  job.windows[index] = windows
   job.cut[index]   = cut
   job.last         = index
   if asked then asked.index = index end
@@ -159,10 +153,22 @@ local function put(job, content, label)
   done(code, body, more, job, mark, asked)
 end
 
--- An answer of a job, the last one without the index of its message, with a line for a question under it
+-- An answer of a job, the last one without the index of its message, with a line for a question under it and the
+-- windows it suggests between them, to open or to ask about
 converse = function(job, index)
-  local question = turbojedi.message(shown(job, index or job.last), job.title, { input = '~Q~uestion about the answer' })
-  if question then put(job, question, question) end
+  local windows = job.windows[index or job.last] or { }
+  local titles  = { }
+
+  for number, window in ipairs(windows) do titles[number] = '» ' .. window.title end
+
+  local question, chosen = turbojedi.message(shown(job, index or job.last), job.title,
+    { input = '~Q~uestion about the answer', items = (#titles > 0) and titles or nil, list = '~W~indows to open or ask about' })
+
+  if question then
+    put(job, question, question)
+  elseif chosen then
+    look(job, windows[chosen])
+  end
 end
 
 -- A window the answer has suggested: opened for the user, or the model asked to look into it, the entries of its
@@ -198,7 +204,8 @@ function M.analyze(items, what, focus, extra)
 
   local system, user = request.request(engine, items, focus, extra)
   local job = { number = number, title = title, items = items, watch = watch, system = system, user = user,
-                settings = engine, messages = { { role = 'user', content = user } }, named = { }, shown = { }, cut = { } }
+                settings = engine, messages = { { role = 'user', content = user } }, named = { }, shown = { }, cut = { },
+                windows = { } }
 
   local code, body, more = ask(job)
 
