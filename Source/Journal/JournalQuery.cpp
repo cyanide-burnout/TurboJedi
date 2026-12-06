@@ -246,7 +246,7 @@ static void ShowProgress(bool shown)
 {
   if (GetTerminalFeatures() & TERMINAL_PROGRESS)
   {
-    WriteTerminal(shown ? "\x1b]9;4;3;0\x1b\\" : "\x1b]9;4;0;0\x1b\\");
+    PassTerminal(shown ? "\x1b]9;4;3;0\x1b\\" : "\x1b]9;4;0;0\x1b\\");
   }
 }
 

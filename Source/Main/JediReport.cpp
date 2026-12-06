@@ -219,7 +219,7 @@ static void Announce(const std::string& id, const ReportItem& item)
 
   if (mode & TERMINAL_STATUS)
   {
-    WriteTerminal(
+    PassTerminal(
       std::string("\x1b]7501;state=") + (item.failed ? "error" : "done") + ":id=" + id + ":app=" REPORT_APPLICATION +
       ":title=" + EncodeBase64(MakeLine(item.title, REPORT_TITLE)) +
       ":msg=" + EncodeBase64(MakeLine(item.text, REPORT_TEXT)) + "\x1b\\");
@@ -233,7 +233,7 @@ static void Announce(const std::string& id, const ReportItem& item)
   {
     // Replaces the one of the watch, only while the user looks elsewhere; the title first, then the body that shows it
     notification = GetNotificationID(id);
-    WriteTerminal(
+    PassTerminal(
       "\x1b]99;i=" + notification + ":d=0:e=1:o=unfocused:u=" + (item.failed ? "2" : "1") +
       ":f=" + EncodeBase64(REPORT_APPLICATION) + ";" + EncodeBase64(MakeLine(title, REPORT_TITLE)) + "\x1b\\"
       "\x1b]99;i=" + notification + ":p=body:e=1;" + EncodeBase64(MakeLine(text, REPORT_TEXT)) + "\x1b\\");
@@ -242,7 +242,7 @@ static void Announce(const std::string& id, const ReportItem& item)
   if (mode & TERMINAL_MESSAGE)
   {
     // Of a letter first, not of a number and a semicolon of ConEmu
-    WriteTerminal("\x1b]9;" + MakeLine(title + (item.failed ? " failed: " : ": ") + item.text, REPORT_MESSAGE) + "\x1b\\");
+    PassTerminal("\x1b]9;" + MakeLine(title + (item.failed ? " failed: " : ": ") + item.text, REPORT_MESSAGE) + "\x1b\\");
   }
 
   if (mode & TERMINAL_TITLED)
@@ -250,13 +250,13 @@ static void Announce(const std::string& id, const ReportItem& item)
     // The title ends at a semicolon
     title = MakeLine(title, REPORT_TITLE);
     std::replace(title.begin(), title.end(), ';', ',');
-    WriteTerminal("\x1b]777;notify;" + title + ";" + MakeLine(text, REPORT_MESSAGE) + "\x1b\\");
+    PassTerminal("\x1b]777;notify;" + title + ";" + MakeLine(text, REPORT_MESSAGE) + "\x1b\\");
   }
 
   if (mode & TERMINAL_ATTENTION)
   {
     // The icon in the dock jumps while iTerm2 is not in front
-    WriteTerminal("\x1b]1337;RequestAttention=yes\x1b\\");
+    PassTerminal("\x1b]1337;RequestAttention=yes\x1b\\");
   }
 }
 
@@ -269,12 +269,12 @@ static void Withdraw(const std::string& id)
 
   if (mode & TERMINAL_STATUS)
   {
-    WriteTerminal("\x1b]7501;state=clear:id=" + id + "\x1b\\");
+    PassTerminal("\x1b]7501;state=clear:id=" + id + "\x1b\\");
   }
 
   if (mode & TERMINAL_NOTIFICATION)
   {
-    WriteTerminal("\x1b]99;i=" + GetNotificationID(id) + ":p=close;\x1b\\");
+    PassTerminal("\x1b]99;i=" + GetNotificationID(id) + ":p=close;\x1b\\");
   }
 }
 
@@ -299,24 +299,28 @@ static void Count(size_t count)
   if (mode & TERMINAL_ATTENTION)
   {
     text = (count == 0) ? std::string() : (count == 1) ? std::string("1 watch") : (std::to_string(count) + " watches");
-    WriteTerminal("\x1b]1337;SetBadgeFormat=" + EncodeBase64(text) + "\x1b\\");
+    PassTerminal("\x1b]1337;SetBadgeFormat=" + EncodeBase64(text) + "\x1b\\");
   }
 
   if (mode & TERMINAL_VARIABLE)
   {
     text = (count == 0) ? std::string() : std::to_string(count);
-    WriteTerminal("\x1b]1337;SetUserVar=" REPORT_USER "=" + EncodeBase64(text) + "\x1b\\");
+    PassTerminal("\x1b]1337;SetUserVar=" REPORT_USER "=" + EncodeBase64(text) + "\x1b\\");
   }
 }
 
 void ReportWatches()
 {
   std::string id;
+  std::string prefix;
   std::string signature;
   ReportItem item;
   const JournalWatchLine* line;
   std::map<std::string, ReportItem> wanted;
   std::map<std::string, std::string>::iterator record;
+
+  // The panes of tmux share one tab of Rex, the records of each run apart
+  prefix = (GetTerminalFeatures() & TERMINAL_TMUX) ? (std::to_string(getpid()) + "/") : std::string();
 
   for (JournalWatch* watch : ListPluginWatches())
   {
@@ -342,7 +346,7 @@ void ReportWatches()
     }
 
     item.title = watch->title;
-    id         = "watch/" + std::to_string(watch->number);
+    id         = prefix + "watch/" + std::to_string(watch->number);
     wanted[id] = item;
   }
 

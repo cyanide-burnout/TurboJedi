@@ -6,12 +6,18 @@
 
 #include <time.h>
 #include <poll.h>
+#include <fcntl.h>
+#include <spawn.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
 #include <termios.h>
+#include <sys/wait.h>
+
+#include <algorithm>
 
 // https://www.superlogical.com/rex/docs/build/program-status
 // https://sw.kovidgoyal.net/kitty/desktop-notifications/
@@ -160,29 +166,161 @@ static int GetNameFeatures(const char* data, size_t size)
   return 0;
 }
 
-void DetectTerminal()
+// Through tmux to the terminal itself: DCS tmux ; the sequence with every ESC doubled ST
+static std::string Wrap(const std::string& sequence)
+{
+  std::string result;
+
+  result = "\x1bPtmux;";
+
+  for (char character : sequence)
+  {
+    result += (character == '\x1b') ? "\x1b\x1b" : std::string(1, character);
+  }
+
+  return result + "\x1b\\";
+}
+
+// The questions, the last one CSI c every terminal answers: the answers to the others come before its one or not at all,
+// nobody waits for them. The bytes before the answer to CSI c, what has come after it is not an answer to the questions
+static size_t Ask(const std::string& question, char* answer, size_t size)
 {
   int left;
-  size_t size;
+  size_t length;
   ssize_t count;
   int64_t deadline;
   const char* attributes;
   struct pollfd descriptor;
+
+  count      = write(STDOUT_FILENO, question.data(), question.size());
+  length     = 0;
+  attributes = nullptr;
+  deadline   = GetMilliseconds() + TERMINAL_WAIT;
+
+  descriptor.fd     = STDIN_FILENO;
+  descriptor.events = POLLIN;
+
+  while ((count > 0) &&
+         (attributes == nullptr) &&
+         (length < size) &&
+         ((left = deadline - GetMilliseconds()) > 0) &&
+         (poll(&descriptor, 1, left) > 0) &&
+         ((count = read(STDIN_FILENO, answer + length, size - length)) > 0))
+  {
+    length    += count;
+    attributes = FindAttributes(answer, length);
+  }
+
+  return (attributes != nullptr) ? (attributes - answer) : length;
+}
+
+// Whether tmux passes the sequences of this pane on to the terminal, allow-passthrough on, or all for a pane not seen
+// too. Asked of tmux by the tty of the pane: its socket from TMUX, under sudo that drops it the default one of the user
+// of sudo
+static bool IsPassing()
+{
+  int left;
+  int status;
+  int handles[2];
+  pid_t process;
+  ssize_t count;
+  int64_t deadline;
+  size_t start;
+  size_t end;
+  const char* name;
+  const char* variable;
+  std::string socket;
+  std::string output;
+  struct pollfd descriptor;
+  posix_spawn_file_actions_t actions;
+  char buffer[1024];
+
+  if ((variable = getenv("TMUX")) != nullptr)
+  {
+    socket = std::string(variable).substr(0, std::string(variable).find(','));
+  }
+  else if ((variable = getenv("SUDO_UID")) != nullptr)
+  {
+    socket = std::string("/tmp/tmux-") + variable + "/default";
+  }
+
+  if ((socket.empty()) ||
+      ((name = ttyname(STDIN_FILENO)) == nullptr) ||
+      (pipe2(handles, O_CLOEXEC) < 0))
+  {
+    return false;
+  }
+
+  char* const arguments[] =
+  {
+    (char*)"tmux", (char*)"-S", (char*)socket.c_str(),
+    (char*)"list-panes", (char*)"-a", (char*)"-F", (char*)"#{pane_tty} #{allow-passthrough}",
+    nullptr
+  };
+
+  posix_spawn_file_actions_init(&actions);
+  posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+  posix_spawn_file_actions_adddup2(&actions, handles[1], STDOUT_FILENO);
+  posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+  status = posix_spawnp(&process, "tmux", &actions, nullptr, arguments, environ);
+  posix_spawn_file_actions_destroy(&actions);
+  close(handles[1]);
+
+  if (status != 0)
+  {
+    close(handles[0]);
+    return false;
+  }
+
+  deadline          = GetMilliseconds() + TERMINAL_WAIT;
+  descriptor.fd     = handles[0];
+  descriptor.events = POLLIN;
+
+  while (((left = deadline - GetMilliseconds()) > 0) &&
+         (poll(&descriptor, 1, left) > 0) &&
+         ((count = read(handles[0], buffer, sizeof(buffer))) > 0))
+  {
+    output.append(buffer, count);
+  }
+
+  close(handles[0]);
+  kill(process, SIGKILL);
+  waitpid(process, &status, 0);
+
+  for (start = 0; start < output.size(); start = end + 1)
+  {
+    end = std::min(output.find('\n', start), output.size());
+
+    if ((output.compare(start, end - start, std::string(name) + " on") == 0) ||
+        (output.compare(start, end - start, std::string(name) + " all") == 0))
+    {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+void DetectTerminal()
+{
+  size_t size;
   struct termios saved;
   struct termios raw;
+  std::string question;
   char answer[TERMINAL_ANSWER];
 
   static const char notifications[] = "\x1b]99;i=turbojedi:p=?;";
 
-  // The questions of OSC 7501 and OSC 99, the name, the secondary attributes, then the question every terminal answers:
-  // the answers to the others come before its one or not at all, nobody waits for them. tmux and screen answer the last
-  // three themselves and drop the first two
-  static const char question[] =
-    "\x1b]7501;?\x1b\\"
-    "\x1b]99;i=turbojedi:p=?;\x1b\\"
-    "\x1b[>0q"
-    "\x1b[>c"
-    "\x1b[c";
+  // The questions of OSC 7501 and OSC 99, the name, the secondary attributes, then CSI c. tmux and screen answer the
+  // last three themselves and drop the first two
+  static const char* const questions[] =
+  {
+    "\x1b]7501;?\x1b\\",
+    "\x1b]99;i=turbojedi:p=?;\x1b\\",
+    "\x1b[>0q",
+    "\x1b[>c",
+    "\x1b[c"
+  };
 
   if ((!isatty(STDIN_FILENO)) ||
       (!isatty(STDOUT_FILENO)) ||
@@ -200,30 +338,31 @@ void DetectTerminal()
   raw.c_cc[VTIME]  = 0;
   tcsetattr(STDIN_FILENO, TCSANOW, &raw);
 
-  count      = write(STDOUT_FILENO, question, sizeof(question) - 1);
-  size       = 0;
-  attributes = nullptr;
-  deadline   = GetMilliseconds() + TERMINAL_WAIT;
-
-  descriptor.fd     = STDIN_FILENO;
-  descriptor.events = POLLIN;
-
-  while ((count > 0) &&
-         (attributes == nullptr) &&
-         (size < sizeof(answer)) &&
-         ((left = deadline - GetMilliseconds()) > 0) &&
-         (poll(&descriptor, 1, left) > 0) &&
-         ((count = read(STDIN_FILENO, answer + size, sizeof(answer) - size)) > 0))
+  for (const char* item : questions)
   {
-    size      += count;
-    attributes = FindAttributes(answer, size);
+    question += item;
+  }
+
+  size = Ask(question, answer, sizeof(answer));
+
+  if ((memmem(answer, size, "\x1bP>|tmux ", 9) != nullptr) &&
+      (IsPassing()))
+  {
+    // The same questions once more to the terminal behind tmux, which answers CSI c itself before the terminal does
+    question.clear();
+
+    for (const char* item : questions)
+    {
+      question += Wrap(item);
+    }
+
+    size     = Ask(question, answer, sizeof(answer));
+    features = TERMINAL_TMUX;
   }
 
   tcsetattr(STDIN_FILENO, TCSANOW, &saved);
 
-  // What has come after the primary attributes is not an answer to the questions
-  size     = (attributes != nullptr) ? (attributes - answer) : size;
-  features = GetNameFeatures(answer, size);
+  features |= GetNameFeatures(answer, size);
 
   if (memmem(answer, size, "\x1b]7501;?", 8) != nullptr)
   {
@@ -233,6 +372,12 @@ void DetectTerminal()
   if (memmem(answer, size, notifications, sizeof(notifications) - 1) != nullptr)
   {
     features |= TERMINAL_NOTIFICATION;
+  }
+
+  if (features & TERMINAL_TMUX)
+  {
+    // One badge and one variable of the terminal for all the panes of tmux, the count of one of them would be wrong
+    features &= ~(TERMINAL_ATTENTION | TERMINAL_VARIABLE);
   }
 }
 
@@ -248,4 +393,9 @@ void WriteTerminal(const std::string& sequence)
   // A title, a report or a progress bar is not worth an error
   length = write(STDOUT_FILENO, sequence.data(), sequence.size());
   (void)length;
+}
+
+void PassTerminal(const std::string& sequence)
+{
+  WriteTerminal((features & TERMINAL_TMUX) ? Wrap(sequence) : sequence);
 }
