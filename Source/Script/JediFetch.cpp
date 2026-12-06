@@ -156,6 +156,12 @@ bool StartFetch(int number, const JediRequest& request, std::string& error)
   curl_easy_setopt(easy, CURLOPT_REDIR_PROTOCOLS, (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS));
 #endif
 
+  if (!request.socket.empty())
+  {
+    // Redirects go there as well
+    curl_easy_setopt(easy, CURLOPT_UNIX_SOCKET_PATH, request.socket.c_str());
+  }
+
   if (request.post)
   {
     // Copied, the request of the caller may be gone before the transfer is over

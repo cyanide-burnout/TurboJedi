@@ -594,6 +594,18 @@ local code = turbojedi.fetch {
 A header with an empty text takes out the one libcurl would send, such as `Accept`. A value of the entry put into JSON
 has to have its quotes, backslashes and control characters escaped: `cjson.encode` does it, see below.
 
+**A service on a socket.** With `socket` the request goes to a Unix socket of this machine in place of the host of the
+address, which is left for `Host:` alone; redirects go there too. Docker, or the
+[Server API](https://www.superlogical.com/rex/docs/automate/server-api) of Rex Server that runs the session of
+TurboJedi:
+
+```lua
+local code, body = turbojedi.fetch {
+  socket = os.getenv('XDG_RUNTIME_DIR') .. '/rex/server.sock',
+  url    = 'http://rex/api/help'
+}
+```
+
 **JSON.** TurboJedi has lua-cjson of OpenResty built in: `require('cjson')` gives it to every plugin whatever the
 distribution has, and `require('cjson.safe')` the same functions that give `nil` and the error instead of raising it,
 for an answer that may not be JSON:

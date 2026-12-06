@@ -308,6 +308,9 @@ static int GetRequest(lua_State* state, int index, JediRequest& request)
 
   request.post = GetOption(state, index, "body", request.body) || (request.method == "POST");
 
+  // A service of this machine on a socket of its own, Docker or Rex Server; the host of the address is for Host: alone
+  GetOption(state, index, "socket", request.socket);
+
   lua_pushliteral(state, "timeout");
 
   if (lua_rawget(state, index) != LUA_TNIL)

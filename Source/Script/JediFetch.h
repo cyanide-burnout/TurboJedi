@@ -19,6 +19,7 @@ struct JediRequest
   bool post;           // The body is sent, even an empty one
   std::vector<std::pair<std::string, std::string>> headers;
   int timeout;         // Seconds of the whole transfer, zero for no limit
+  std::string socket;  // A Unix socket the request goes to in place of the host of the address, empty for none
 };
 
 struct JediAnswer
