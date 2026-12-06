@@ -302,12 +302,16 @@ void AnswerDialog::handleEvent(TEvent& event)
     return;
   }
 
-  if ((event.what == evBroadcast) &&
-      (event.message.command == cmListItemSelected) &&
-      (list != nullptr) &&
-      (event.message.infoPtr == list))
+  if (((event.what == evBroadcast) &&
+       (event.message.command == cmListItemSelected) &&
+       (list != nullptr) &&
+       (event.message.infoPtr == list)) ||
+      ((event.what == evKeyDown) &&
+       (event.keyDown.keyCode == kbEnter) &&
+       (list != nullptr) &&
+       (current == list)))
   {
-    // Enter or a double click on an item of the list
+    // Enter or a double click on an item of the list, not the default button Ask
     endModal(cmAnswerItem);
     clearEvent(event);
     return;
