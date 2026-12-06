@@ -14,6 +14,7 @@
 #include "JediShadow.h"
 #include "JediSettings.h"
 #include "JediReport.h"
+#include "JediTerminal.h"
 
 #include <time.h>
 #include <errno.h>
@@ -96,15 +97,6 @@ static void SetTextLocale()
   // Turbo Vision sets the locale from the environment once more, the rest of it stays as given
   setenv((getenv("LC_ALL") != nullptr) ? "LC_ALL" : "LC_CTYPE", "C.UTF-8", 1);
   setlocale(LC_CTYPE, "C.UTF-8");
-}
-
-static void WriteTerminal(const char* sequence)
-{
-  ssize_t length;
-
-  // Straight to the terminal as Turbo Vision writes its own sequences, a title is not worth an error
-  length = write(STDOUT_FILENO, sequence, strlen(sequence));
-  (void)length;
 }
 
 static void RestoreTitle()
@@ -498,8 +490,8 @@ int main(int count, char* const* arguments)
 
   SetClipboardCommand(clipboard, runner);
 
-  // Whether the terminal takes the states of the watches, asked while its answers are not keys of Turbo Vision yet
-  DetectReports();
+  // What the terminal takes for the watches and the progress bar, asked while its answers are not keys of Turbo Vision yet
+  DetectTerminal();
 
   // The title of the terminal is kept to be given back after the statics of Turbo Vision made with the application
   WriteTerminal("\x1b[22;2t");

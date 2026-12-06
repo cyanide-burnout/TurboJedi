@@ -5,16 +5,12 @@
 #include "JediReport.h"
 #include "JediScript.h"
 #include "JournalWatch.h"
+#include "JediTerminal.h"
 
-#include <time.h>
-#include <poll.h>
 #include <ctype.h>
 #include <fcntl.h>
 #include <stdint.h>
-#include <string.h>
-#include <strings.h>
 #include <unistd.h>
-#include <termios.h>
 
 #include <algorithm>
 #include <map>
@@ -23,7 +19,6 @@
 
 // https://www.superlogical.com/rex/docs/build/program-status
 // https://sw.kovidgoyal.net/kitty/desktop-notifications/
-// https://ghostty.org/docs/vt/osc/9
 // https://iterm2.com/documentation-escape-codes.html
 
 #define REPORT_APPLICATION  "turbojedi"
@@ -31,37 +26,6 @@
 #define REPORT_TITLE        192   // Of a title
 #define REPORT_MESSAGE      1024  // Of the text of a notification of OSC 9 or OSC 777
 #define REPORT_USER         "turbojedi_watches"  // The user variable of iTerm2 and WezTerm, the count of the watches told
-#define REPORT_WAIT         1000  // Milliseconds the terminal has to answer at the start, a round trip of SSH included
-#define REPORT_ANSWER       1024  // Bytes of its answers read at most
-
-// What the terminal is told, the first one it takes of the protocols that have a question, else by its name
-enum
-{
-  REPORT_STATUS    = 1 << 0,  // Records of OSC 7501 on the tab, Rex
-  REPORT_KITTY     = 1 << 1,  // Notifications of OSC 99 replaced and closed with the watch, kitty and the ones that answer
-  REPORT_ITERM     = 1 << 2,  // Notifications of OSC 9 of iTerm2: iTerm2, Ghostty, WezTerm, an older kitty
-  REPORT_RXVT      = 1 << 3,  // Notifications of OSC 777 with a title: foot, VTE with the patch of Fedora and Ubuntu
-  REPORT_ATTENTION = 1 << 4,  // RequestAttention and a badge with the count, OSC 1337 of iTerm2
-  REPORT_VARIABLE  = 1 << 5   // SetUserVar with the count for the scripts of the user, OSC 1337 of iTerm2 and WezTerm
-};
-
-// Terminals by the beginning of their answer to XTVERSION: OSC 9 and OSC 777 have no question of their own, and ConEmu
-// takes OSC 9 for something else
-struct ReportTerminal
-{
-  const char* name;
-  int mode;
-};
-
-static const ReportTerminal terminals[] =
-{
-  { "iTerm2",  REPORT_ITERM | REPORT_ATTENTION | REPORT_VARIABLE },
-  { "WezTerm", REPORT_ITERM | REPORT_VARIABLE                    },
-  { "ghostty", REPORT_ITERM                                      },
-  { "kitty",   REPORT_ITERM                                      },
-  { "foot",    REPORT_RXVT                                       },
-  { nullptr,   0                                                 }
-};
 
 // A watch that calls for the user: raised, or failed with number zero
 struct ReportItem
@@ -72,160 +36,28 @@ struct ReportItem
   bool failed;
 };
 
-static int mode = 0;
 static size_t told = 0;                             // Watches the badge and the variable count
 static std::map<std::string, std::string> records;  // Told by the ids of the watches, what has been told of each
 
-static int64_t GetMilliseconds()
+// How the terminal is told: by records alone when it takes them, a state that goes once it is read needs nothing else;
+// by the notifications of its own in place of the ones by its name
+static int GetReportMode()
 {
-  struct timespec now;
+  int features;
 
-  clock_gettime(CLOCK_MONOTONIC, &now);
-  return now.tv_sec * 1000LL + now.tv_nsec / 1000000;
-}
+  features = GetTerminalFeatures();
 
-// The end of the answer to CSI c in the bytes read, ESC [ ? digits and semicolons c; nullptr before it has come whole
-static const char* FindAttributes(const char* data, size_t size)
-{
-  const char* start;
-  const char* end;
-
-  end = data + size;
-
-  for (start = data; (start = (const char*)memmem(start, end - start, "\x1b[?", 3)) != nullptr; start += 3)
+  if (features & TERMINAL_STATUS)
   {
-    const char* cursor = start + 3;
-
-    while ((cursor < end) &&
-           (((*cursor >= '0') && (*cursor <= '9')) || (*cursor == ';')))
-    {
-      cursor ++;
-    }
-
-    if ((cursor < end) &&
-        (*cursor == 'c'))
-    {
-      return cursor;
-    }
+    return TERMINAL_STATUS;
   }
 
-  return nullptr;
-}
-
-// The beginning of the name of the terminal in its answer to XTVERSION, DCS > | name ST, VTE by its answer to the
-// secondary attributes, CSI > 65 ; version ; 1 c
-static int GetTerminalMode(const char* data, size_t size)
-{
-  const char* name;
-  const char* end;
-  const ReportTerminal* known;
-
-  end = data + size;
-
-  if ((name = (const char*)memmem(data, size, "\x1bP>|", 4)) != nullptr)
+  if (features & TERMINAL_NOTIFICATION)
   {
-    name += 4;
-
-    for (known = terminals; known->name != nullptr; known ++)
-    {
-      if (((size_t)(end - name) >= strlen(known->name)) &&
-          (strncasecmp(name, known->name, strlen(known->name)) == 0))
-      {
-        return known->mode;
-      }
-    }
+    features &= ~(TERMINAL_MESSAGE | TERMINAL_TITLED);
   }
 
-  if (memmem(data, size, "\x1b[>65;", 6) != nullptr)
-  {
-    // GNOME Terminal, Ptyxis and the others of VTE: shown by the patch of Fedora and Ubuntu, ignored without it
-    return REPORT_RXVT;
-  }
-
-  return 0;
-}
-
-bool DetectReports()
-{
-  int left;
-  size_t size;
-  ssize_t count;
-  int64_t deadline;
-  const char* attributes;
-  struct pollfd descriptor;
-  struct termios saved;
-  struct termios raw;
-  char answer[REPORT_ANSWER];
-
-  static const char notifications[] = "\x1b]99;i=" REPORT_APPLICATION ":p=?;";
-
-  // The questions of OSC 7501 and OSC 99, the name, the secondary attributes, then the question every terminal answers:
-  // the answers to the others come before its one or not at all, nobody waits for them. tmux and screen answer the last
-  // three themselves and drop the first two
-  static const char question[] =
-    "\x1b]7501;?\x1b\\"
-    "\x1b]99;i=" REPORT_APPLICATION ":p=?;\x1b\\"
-    "\x1b[>0q"
-    "\x1b[>c"
-    "\x1b[c";
-
-  if ((!isatty(STDIN_FILENO)) ||
-      (!isatty(STDOUT_FILENO)) ||
-      (tcgetattr(STDIN_FILENO, &saved) < 0))
-  {
-    return false;
-  }
-
-  // The answers are read as they come, nothing of them shown. Keys pressed meanwhile are read with them and lost: Turbo
-  // Vision takes no bytes read before it, and TIOCSTI that would give them back to the terminal is off since Linux 6.2.
-  // It is one round trip to the terminal, the whole wait only when the terminal does not answer at all
-  raw              = saved;
-  raw.c_lflag     &= ~(ICANON | ECHO);
-  raw.c_cc[VMIN]   = 0;
-  raw.c_cc[VTIME]  = 0;
-  tcsetattr(STDIN_FILENO, TCSANOW, &raw);
-
-  count      = write(STDOUT_FILENO, question, sizeof(question) - 1);
-  size       = 0;
-  attributes = nullptr;
-  deadline   = GetMilliseconds() + REPORT_WAIT;
-
-  descriptor.fd     = STDIN_FILENO;
-  descriptor.events = POLLIN;
-
-  while ((count > 0) &&
-         (attributes == nullptr) &&
-         (size < sizeof(answer)) &&
-         ((left = deadline - GetMilliseconds()) > 0) &&
-         (poll(&descriptor, 1, left) > 0) &&
-         ((count = read(STDIN_FILENO, answer + size, sizeof(answer) - size)) > 0))
-  {
-    size      += count;
-    attributes = FindAttributes(answer, size);
-  }
-
-  tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-
-  // What has come after the primary attributes is not an answer to the questions
-  size = (attributes != nullptr) ? (attributes - answer) : size;
-
-  if (memmem(answer, size, "\x1b]7501;?", 8) != nullptr)
-  {
-    // A state that goes once it is read, nothing else is needed
-    mode = REPORT_STATUS;
-  }
-  else
-  {
-    mode = GetTerminalMode(answer, size);
-
-    if (memmem(answer, size, notifications, sizeof(notifications) - 1) != nullptr)
-    {
-      // Notifications of their own in place of the ones by the name
-      mode = (mode & ~(REPORT_ITERM | REPORT_RXVT)) | REPORT_KITTY;
-    }
-  }
-
-  return mode != 0;
+  return features & (TERMINAL_NOTIFICATION | TERMINAL_MESSAGE | TERMINAL_TITLED | TERMINAL_ATTENTION | TERMINAL_VARIABLE);
 }
 
 // One line the protocol takes: a control of C0 or C1 is a space, the text is cut before a character that goes past the
@@ -319,15 +151,6 @@ static std::string EncodeBase64(const std::string& text)
   return result;
 }
 
-static void WriteTerminal(const std::string& sequence)
-{
-  ssize_t length;
-
-  // Straight to the terminal between the frames of Turbo Vision, as the title goes; a report is not worth an error
-  length = write(STDOUT_FILENO, sequence.data(), sequence.size());
-  (void)length;
-}
-
 // The newest line not read, the one that has raised the list or came after it; nullptr without one
 static const JournalWatchLine* GetUnreadLine(const JournalWatch* watch)
 {
@@ -387,11 +210,14 @@ static std::string GetNotificationID(const std::string& id)
 // A watch calls for the user, or calls again with a new line
 static void Announce(const std::string& id, const ReportItem& item)
 {
+  int mode;
   std::string title;
   std::string text;
   std::string notification;
 
-  if (mode & REPORT_STATUS)
+  mode = GetReportMode();
+
+  if (mode & TERMINAL_STATUS)
   {
     WriteTerminal(
       std::string("\x1b]7501;state=") + (item.failed ? "error" : "done") + ":id=" + id + ":app=" REPORT_APPLICATION +
@@ -403,7 +229,7 @@ static void Announce(const std::string& id, const ReportItem& item)
   title = "TurboJedi: " + item.title;
   text  = item.failed ? ("failed: " + item.text) : item.text;
 
-  if (mode & REPORT_KITTY)
+  if (mode & TERMINAL_NOTIFICATION)
   {
     // Replaces the one of the watch, only while the user looks elsewhere; the title first, then the body that shows it
     notification = GetNotificationID(id);
@@ -413,13 +239,13 @@ static void Announce(const std::string& id, const ReportItem& item)
       "\x1b]99;i=" + notification + ":p=body:e=1;" + EncodeBase64(MakeLine(text, REPORT_TEXT)) + "\x1b\\");
   }
 
-  if (mode & REPORT_ITERM)
+  if (mode & TERMINAL_MESSAGE)
   {
     // Of a letter first, not of a number and a semicolon of ConEmu
     WriteTerminal("\x1b]9;" + MakeLine(title + (item.failed ? " failed: " : ": ") + item.text, REPORT_MESSAGE) + "\x1b\\");
   }
 
-  if (mode & REPORT_RXVT)
+  if (mode & TERMINAL_TITLED)
   {
     // The title ends at a semicolon
     title = MakeLine(title, REPORT_TITLE);
@@ -427,7 +253,7 @@ static void Announce(const std::string& id, const ReportItem& item)
     WriteTerminal("\x1b]777;notify;" + title + ";" + MakeLine(text, REPORT_MESSAGE) + "\x1b\\");
   }
 
-  if (mode & REPORT_ATTENTION)
+  if (mode & TERMINAL_ATTENTION)
   {
     // The icon in the dock jumps while iTerm2 is not in front
     WriteTerminal("\x1b]1337;RequestAttention=yes\x1b\\");
@@ -437,12 +263,16 @@ static void Announce(const std::string& id, const ReportItem& item)
 // It does not call anymore: read, removed, or going on again
 static void Withdraw(const std::string& id)
 {
-  if (mode & REPORT_STATUS)
+  int mode;
+
+  mode = GetReportMode();
+
+  if (mode & TERMINAL_STATUS)
   {
     WriteTerminal("\x1b]7501;state=clear:id=" + id + "\x1b\\");
   }
 
-  if (mode & REPORT_KITTY)
+  if (mode & TERMINAL_NOTIFICATION)
   {
     WriteTerminal("\x1b]99;i=" + GetNotificationID(id) + ":p=close;\x1b\\");
   }
@@ -451,6 +281,7 @@ static void Withdraw(const std::string& id)
 // The count of the watches that call, in the badge and the variable
 static void Count(size_t count)
 {
+  int mode;
   std::string text;
 
   if (count == told)
@@ -459,14 +290,15 @@ static void Count(size_t count)
   }
 
   told = count;
+  mode = GetReportMode();
 
-  if (mode & REPORT_ATTENTION)
+  if (mode & TERMINAL_ATTENTION)
   {
     text = (count == 0) ? std::string() : (count == 1) ? std::string("1 watch") : (std::to_string(count) + " watches");
     WriteTerminal("\x1b]1337;SetBadgeFormat=" + EncodeBase64(text) + "\x1b\\");
   }
 
-  if (mode & REPORT_VARIABLE)
+  if (mode & TERMINAL_VARIABLE)
   {
     text = (count == 0) ? std::string() : std::to_string(count);
     WriteTerminal("\x1b]1337;SetUserVar=" REPORT_USER "=" + EncodeBase64(text) + "\x1b\\");
@@ -482,7 +314,7 @@ void ReportWatches()
   std::map<std::string, ReportItem> wanted;
   std::map<std::string, std::string>::iterator record;
 
-  if (mode == 0)
+  if (GetReportMode() == 0)
   {
     return;
   }

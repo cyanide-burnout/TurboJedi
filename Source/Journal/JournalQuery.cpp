@@ -14,6 +14,7 @@
 #include "JournalQuery.h"
 #include "JournalSource.h"
 #include "Commands.h"
+#include "JediTerminal.h"
 
 #include <time.h>
 #include <stdio.h>
@@ -23,6 +24,7 @@
 
 #define STEP_QUIET    250  // Milliseconds a long work may take before its dialog is shown
 #define STEP_TIME     20   // Milliseconds of it between the events
+#define STEP_PROGRESS 1000 // Milliseconds between the repeats of the progress bar, Ghostty drops one not repeated for 15 s
 #define QUERY_BATCH   256  // Entries read between two looks at the clock
 
 #define cmStepsDone   1310
@@ -239,6 +241,15 @@ void StepClock::tick()
   }
 }
 
+// The progress bar of the terminal, one without an end while the dialog is up: seen from another tab or window
+static void ShowProgress(bool shown)
+{
+  if (GetTerminalFeatures() & TERMINAL_PROGRESS)
+  {
+    WriteTerminal(shown ? "\x1b]9;4;3;0\x1b\\" : "\x1b]9;4;0;0\x1b\\");
+  }
+}
+
 // StepDialog
 
 class StepDialog : public TDialog
@@ -253,6 +264,7 @@ class StepDialog : public TDialog
 
     const std::function<bool(int64_t)>& step;
     int64_t deadline;
+    int64_t progress;  // When the progress bar was shown last
     StepClock* clock;
 };
 
@@ -262,6 +274,7 @@ StepDialog::StepDialog(const char* text, const std::function<bool(int64_t)>& ste
   step(step)
 {
   this->deadline = deadline;
+  this->progress = GetQueryMilliseconds();
 
   options |= ofCentered;
   insert(new TStaticText(TRect(2, 2, 48, 3), text));
@@ -280,6 +293,12 @@ void StepDialog::handleEvent(TEvent& event)
     poll          = static_cast<JournalPoll*>(event.message.infoPtr);
     poll->timeout = 0;
     clock->tick();
+
+    if (GetQueryMilliseconds() - progress >= STEP_PROGRESS)
+    {
+      progress = GetQueryMilliseconds();
+      ShowProgress(true);
+    }
 
     if (step(std::min(GetQueryMilliseconds() + STEP_TIME, (deadline > 0) ? deadline : INT64_MAX)))
     {
@@ -311,9 +330,13 @@ int RunSteps(const char* text, const std::function<bool(int64_t)>& step, int tim
     return STEPS_DONE;
   }
 
+  ShowProgress(true);
+
   dialog = new StepDialog(text, step, deadline, title);
   result = TProgram::deskTop->execView(dialog);
   TObject::destroy(dialog);
+
+  ShowProgress(false);
 
   return (result == cmStepsDone) ? STEPS_DONE : (result == cmStepsTime) ? STEPS_TIME : STEPS_CANCEL;
 }
