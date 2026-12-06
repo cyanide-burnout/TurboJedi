@@ -70,7 +70,7 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
   while you are in another one; kitty, iTerm2, Ghostty, WezTerm, foot and GNOME Terminal show a notification of it,
   and the title of the window counts them in any terminal, TurboJedi (2).
   While TurboJedi waits with a dialog, for a journal or for an answer to a plugin, Ghostty, kitty and iTerm2 show a
-  progress bar of it
+  progress bar of it. Through tmux too, with `set -g allow-passthrough all`
 - Arrakis, a client of LLMs: Explain this entry, Explain N marked entries or the errors of a window, Ask Arrakis about
   bookmarks; the answer in a window with a line for the next question, kept in a watch of F12 with the entries it names.
   A model of llama.cpp, Ollama or vLLM on your machine, or a service of OpenAI or Anthropic, several of them in one file

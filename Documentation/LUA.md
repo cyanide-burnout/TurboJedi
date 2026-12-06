@@ -943,7 +943,11 @@ monitoring of the server: closed TurboJedi or a broken SSH connection watch noth
   - iTerm2 and WezTerm keep the count in the user variable `turbojedi_watches` as well, empty without any, for the
     scripts of the user, `user-var-changed` of `wezterm.lua` for one.
 
-  Other terminals are told nothing, tmux and screen do not pass any of it on.
+  The title of the window counts them in any terminal as well, `TurboJedi (2)`, and is `TurboJedi` again without any.
+  Behind tmux the terminal is asked and told through it when tmux passes the sequences of the pane on: `set -g
+  allow-passthrough all` in `~/.tmux.conf`, or `on` for a pane that is seen. The badge and the variable are left out
+  there, one for all the panes; the title goes to tmux as the title of the pane, to the terminal with `set -g
+  set-titles on`. Other terminals, screen and tmux without it are told nothing but the title.
 - A watch keeps its last 1000 lines. What it writes and how often is up to the plugin: a log of every entry, a line
   with a count, several lines of text.
 - In the list, Enter shows the lines of a watch, Delete or Backspace removes it after a question. In the lines, Enter
