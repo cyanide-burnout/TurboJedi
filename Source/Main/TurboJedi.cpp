@@ -498,6 +498,9 @@ int main(int count, char* const* arguments)
 
   SetClipboardCommand(clipboard, runner);
 
+  // Whether the terminal takes the states of the watches, asked while its answers are not keys of Turbo Vision yet
+  DetectReports();
+
   // The title of the terminal is kept to be given back after the statics of Turbo Vision made with the application
   WriteTerminal("\x1b[22;2t");
   atexit(RestoreTitle);

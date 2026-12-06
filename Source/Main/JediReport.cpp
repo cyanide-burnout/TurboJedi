@@ -6,9 +6,12 @@
 #include "JediScript.h"
 #include "JournalWatch.h"
 
+#include <time.h>
+#include <poll.h>
 #include <stdint.h>
-#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
+#include <termios.h>
 
 #include <map>
 #include <string>
@@ -19,21 +22,103 @@
 #define REPORT_APPLICATION  "turbojedi"
 #define REPORT_TEXT         2048  // Bytes of msg decoded, the limit of the protocol
 #define REPORT_TITLE        192   // Of title
+#define REPORT_WAIT         1000  // Milliseconds the terminal has to answer at the start, a round trip of SSH included
+#define REPORT_ANSWER       512   // Bytes of its answers read at most
 
-static int enabled = -1;                            // The terminal is of Rex, unknown before the first round
+static bool enabled = false;                        // The terminal has said it takes the reports
 static std::map<std::string, std::string> records;  // Reported, the last report of each by its id with the line it tells
 
-static bool IsEnabled()
+static int64_t GetMilliseconds()
 {
-  const char* block;
+  struct timespec now;
 
-  if (enabled < 0)
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return now.tv_sec * 1000LL + now.tv_nsec / 1000000;
+}
+
+// The end of the answer to CSI c in the bytes read, ESC [ ? digits and semicolons c; nullptr before it has come whole
+static const char* FindAttributes(const char* data, size_t size)
+{
+  const char* start;
+  const char* end;
+
+  end = data + size;
+
+  for (start = data; (start = (const char*)memmem(start, end - start, "\x1b[?", 3)) != nullptr; start += 3)
   {
-    block   = getenv("REX_BLOCK");
-    enabled = (block != nullptr) && (*block != '\0') && isatty(STDOUT_FILENO);
+    const char* cursor = start + 3;
+
+    while ((cursor < end) &&
+           (((*cursor >= '0') && (*cursor <= '9')) || (*cursor == ';')))
+    {
+      cursor ++;
+    }
+
+    if ((cursor < end) &&
+        (*cursor == 'c'))
+    {
+      return cursor;
+    }
   }
 
-  return enabled > 0;
+  return nullptr;
+}
+
+bool DetectReports()
+{
+  int left;
+  size_t size;
+  ssize_t count;
+  int64_t deadline;
+  const char* found;
+  const char* attributes;
+  struct pollfd descriptor;
+  struct termios saved;
+  struct termios raw;
+  char answer[REPORT_ANSWER];
+
+  static const char question[] = "\x1b]7501;?\x1b\\\x1b[c";
+
+  if ((!isatty(STDIN_FILENO)) ||
+      (!isatty(STDOUT_FILENO)) ||
+      (tcgetattr(STDIN_FILENO, &saved) < 0))
+  {
+    return false;
+  }
+
+  // The answers are read as they come, nothing of them shown
+  raw              = saved;
+  raw.c_lflag     &= ~(ICANON | ECHO);
+  raw.c_cc[VMIN]   = 0;
+  raw.c_cc[VTIME]  = 0;
+  tcsetattr(STDIN_FILENO, TCSANOW, &raw);
+
+  // The question of the protocol, then the one every terminal answers: its answer before the one of the protocol is no,
+  // without a wait. tmux and screen answer the second one themselves and drop the first
+  count      = write(STDOUT_FILENO, question, sizeof(question) - 1);
+  size       = 0;
+  attributes = nullptr;
+  deadline   = GetMilliseconds() + REPORT_WAIT;
+
+  descriptor.fd     = STDIN_FILENO;
+  descriptor.events = POLLIN;
+
+  while ((count > 0) &&
+         (attributes == nullptr) &&
+         (size < sizeof(answer)) &&
+         ((left = deadline - GetMilliseconds()) > 0) &&
+         (poll(&descriptor, 1, left) > 0) &&
+         ((count = read(STDIN_FILENO, answer + size, sizeof(answer) - size)) > 0))
+  {
+    size      += count;
+    attributes = FindAttributes(answer, size);
+  }
+
+  tcsetattr(STDIN_FILENO, TCSANOW, &saved);
+
+  found   = (const char*)memmem(answer, size, "\x1b]7501;?", 8);
+  enabled = (found != nullptr) && ((attributes == nullptr) || (found < attributes));
+  return enabled;
 }
 
 // One line the protocol takes: a control of C0 or C1 is a space, the text is cut before a character that goes past the
@@ -165,7 +250,7 @@ void ReportWatches()
   std::map<std::string, std::string> wanted;
   std::map<std::string, std::string>::iterator record;
 
-  if (!IsEnabled())
+  if (!enabled)
   {
     return;
   }
