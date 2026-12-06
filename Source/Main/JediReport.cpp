@@ -382,7 +382,7 @@ static void Announce(const std::string& id, const ReportItem& item)
   if (mode & REPORT_ITERM)
   {
     // Of a letter first, not of a number and a semicolon of ConEmu
-    WriteTerminal("\x1b]9;" + MakeLine(title + ": " + text, REPORT_MESSAGE) + "\x1b\\");
+    WriteTerminal("\x1b]9;" + MakeLine(title + (item.failed ? " failed: " : ": ") + item.text, REPORT_MESSAGE) + "\x1b\\");
   }
 
   if (mode & REPORT_RXVT)
