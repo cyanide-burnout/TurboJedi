@@ -384,7 +384,8 @@ bool AskActionText(const char* title, const std::string& text, const std::string
   char data[INPUT_LENGTH + 1];
 
   // As wide as the desktop lets a text be read, as high as its rows, the list and the line under them need, a blank row
-  // between the text and them and one between the list and the line; the list shows 5 items at most and scrolls past them
+  // between the text and them and one between the list and the line; the list shows 5 items at most, fewer when
+  // the desktop is low, one at least, and scrolls past them
   desktop = TProgram::deskTop->getExtent();
   width   = std::min(100, desktop.b.x - 4);
 
@@ -394,7 +395,7 @@ bool AskActionText(const char* title, const std::string& text, const std::string
   }
 
   width   = std::max(width, std::min(40, desktop.b.x));
-  shown   = std::min<int>(items.size(), 5);
+  shown   = items.empty() ? 0 : std::max(1, std::min<int>({ (int)items.size(), 5, desktop.b.y - 14 }));
   under   = shown ? (shown + 2) : 0;
   rows    = Wrap(Split(text), width - 5);
   height  = std::max(std::min((int)rows.size() + 9 + under, desktop.b.y - 2), std::min(12 + under, desktop.b.y));
