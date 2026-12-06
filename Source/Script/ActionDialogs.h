@@ -20,8 +20,10 @@ struct TEvent;
 void ShowActionText(const char* title, const std::string& text);
 
 // Text with a line to type a question into under it, Ask and Close: false when closed, the text wrapped at the width
-// of the dialog and scrolled when it is longer than the desktop
-bool AskActionText(const char* title, const std::string& text, const std::string& prompt, std::string& value);
+// of the dialog and scrolled when it is longer than the desktop. Items, when there are any, are a list between the text
+// and the line under a label of their own: Enter or a double click on one closes it with its index in chosen, -1 else
+bool AskActionText(const char* title, const std::string& text, const std::string& prompt, const std::vector<std::string>& items,
+                   const std::string& label, std::string& value, int& chosen);
 
 // Yes or No, No is the default one, Esc is No as well
 bool AskActionConfirm(const std::string& text);

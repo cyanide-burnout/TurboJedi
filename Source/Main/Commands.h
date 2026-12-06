@@ -75,6 +75,7 @@ enum
   cmTimelineZone,              // U there: hours and days of UTC or of the local zone
   cmJournalShadows,            // Window, Shadows...: none, light, medium or dark under the windows
   cmJournalConsole,            // Plugins, Console: the lines of the console of TurboJedi
+  cmAnswerItem,                // An item of the list under the text of an answer chosen
   cmJournalTimePick   = 1100,  // Since, then Until
   cmJournalTimePreset = 1110,  // One per preset of the time picker
   cmFilterList        = 1200,  // The lists of the simple filter, one per field of Source, then one for PID

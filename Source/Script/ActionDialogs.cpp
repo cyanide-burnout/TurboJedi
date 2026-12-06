@@ -273,6 +273,7 @@ class AnswerDialog : public TDialog
     void handleEvent(TEvent& event) override;
 
     TScrollBar* bar;
+    TView* list;
 
   private:
 
@@ -283,6 +284,7 @@ AnswerDialog::AnswerDialog(const TRect& bounds, const char* title, const std::st
   TWindowInit(&TDialog::initFrame),
   TDialog(bounds, title),
   bar(nullptr),
+  list(nullptr),
   text(text)
 {
 }
@@ -300,9 +302,22 @@ void AnswerDialog::handleEvent(TEvent& event)
     return;
   }
 
-  if ((event.what == evKeyDown) &&
-      (bar != nullptr))
+  if ((event.what == evBroadcast) &&
+      (event.message.command == cmListItemSelected) &&
+      (list != nullptr) &&
+      (event.message.infoPtr == list))
   {
+    // Enter or a double click on an item of the list
+    endModal(cmAnswerItem);
+    clearEvent(event);
+    return;
+  }
+
+  if ((event.what == evKeyDown) &&
+      (bar != nullptr) &&
+      ((list == nullptr) || (current != list)))
+  {
+    // The keys of the list are its own while it has the cursor
     switch (event.keyDown.keyCode)
     {
       case kbUp:    step = -1;               break;
@@ -347,30 +362,59 @@ void ShowActionText(const char* title, const std::string& text)
   TObject::destroy(dialog);
 }
 
-bool AskActionText(const char* title, const std::string& text, const std::string& prompt, std::string& value)
+bool AskActionText(const char* title, const std::string& text, const std::string& prompt, const std::vector<std::string>& items,
+                   const std::string& label, std::string& value, int& chosen)
 {
   int width;
   int height;
+  int shown;
+  int under;
   ushort result;
   TRect desktop;
   AnswerDialog* dialog;
   TInputLine* line;
   TScrollBar* bar;
+  TScrollBar* side;
+  ChoiceList* list;
   std::vector<std::string> rows;
   char data[INPUT_LENGTH + 1];
 
-  // As wide as the desktop lets a text be read, as high as its rows and the line under them need
+  // As wide as the desktop lets a text be read, as high as its rows, the list and the line under them need; the list
+  // shows 5 items at most and scrolls past them
   desktop = TProgram::deskTop->getExtent();
-  width   = std::max(std::min(100, desktop.b.x - 4), std::min(40, desktop.b.x));
+  width   = std::min(100, desktop.b.x - 4);
+
+  for (const std::string& item : items)
+  {
+    width = std::max(width, std::min(strwidth(item) + 8, desktop.b.x - 4));
+  }
+
+  width   = std::max(width, std::min(40, desktop.b.x));
+  shown   = std::min<int>(items.size(), 5);
+  under   = shown ? (shown + 1) : 0;
   rows    = Wrap(Split(text), width - 5);
-  height  = std::max(std::min((int)rows.size() + 8, desktop.b.y - 2), std::min(11, desktop.b.y));
+  height  = std::max(std::min((int)rows.size() + 8 + under, desktop.b.y - 2), std::min(11 + under, desktop.b.y));
   dialog  = new AnswerDialog(TRect(0, 0, width, height), title, text);
-  bar     = new TScrollBar(TRect(width - 2, 1, width - 1, height - 7));
+  bar     = new TScrollBar(TRect(width - 2, 1, width - 1, height - 7 - under));
   line    = new TInputLine(TRect(3, height - 6, width - 3, height - 5), INPUT_LENGTH);
+  list    = nullptr;
+  chosen  = -1;
 
   dialog->options |= ofCentered;
   dialog->insert(bar);
-  dialog->insert(new AnswerPage(TRect(1, 1, width - 2, height - 7), bar, rows));
+  dialog->insert(new AnswerPage(TRect(1, 1, width - 2, height - 7 - under), bar, rows));
+
+  if (shown > 0)
+  {
+    side = ((int)items.size() > shown) ? new TScrollBar(TRect(width - 3, height - 7 - shown, width - 2, height - 7)) : nullptr;
+    list = new ChoiceList(TRect(3, height - 7 - shown, width - 3, height - 7), side, items);
+
+    if (side != nullptr) dialog->insert(side);
+    dialog->insert(list);
+    dialog->insert(new TLabel(TRect(2, height - 8 - shown, width - 2, height - 7 - shown), label.c_str(), list));
+    dialog->list = list;
+  }
+
   dialog->insert(line);
   dialog->insert(new TLabel(TRect(2, height - 7, width - 2, height - 6), prompt.c_str(), line));
   dialog->insert(new TButton(TRect(width / 2 - 17, height - 4, width / 2 - 7, height - 2), "~A~sk", cmOK, bfDefault));
@@ -388,6 +432,12 @@ bool AskActionText(const char* title, const std::string& text, const std::string
   {
     line->getData(data);
     value = data;
+  }
+
+  if ((result == cmAnswerItem) &&
+      (list != nullptr))
+  {
+    chosen = list->focused;
   }
 
   TObject::destroy(dialog);

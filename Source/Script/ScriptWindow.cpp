@@ -12,13 +12,17 @@
 #define POPUP_LIMIT        100     // Items of popup(), the commands of its menu
 
 // message(text, title, options): the text with OK; { input = prompt } puts a line to type a question into under it, the
-// line comes back by Ask, nil by Close or an empty line
+// line comes back by Ask, nil by Close or an empty line; items = { ... } a list between them under list = label, nil
+// and the index of the item chosen from it
 int ShowMessage(lua_State* state)
 {
+  int chosen;
   std::string text;
   std::string title;
   std::string prompt;
+  std::string label;
   std::string value;
+  std::vector<std::string> items;
 
   if ((!GetString(state, 1, text)) ||
       ((!lua_isnoneornil(state, 2)) && (!GetString(state, 2, title))))
@@ -34,14 +38,35 @@ int ShowMessage(lua_State* state)
       return Fail(state, "message() takes options of { input = prompt } after the title");
     }
 
-    if ((!AskActionText(title.empty() ? "Message" : title.c_str(), text, prompt, value)) ||
-        (value.find_first_not_of(" \t") == std::string::npos))
+    lua_getfield(state, 3, "items");
+
+    // An empty list is none
+    if ((!lua_isnil(state, -1)) &&
+        ((lua_type(state, -1) != LUA_TTABLE) || (lua_rawlen(state, -1) > 0)) &&
+        (!GetArguments(state, lua_gettop(state), items)))
     {
-      lua_pushnil(state);
+      lua_pop(state, 1);
+      return Fail(state, "items of message() are a list of strings");
+    }
+
+    lua_pop(state, 1);
+    GetOption(state, 3, "list", label);
+
+    if (AskActionText(title.empty() ? "Message" : title.c_str(), text, prompt, items, label, value, chosen) &&
+        (value.find_first_not_of(" \t") != std::string::npos))
+    {
+      lua_pushlstring(state, value.data(), value.size());
       return 1;
     }
 
-    lua_pushlstring(state, value.data(), value.size());
+    lua_pushnil(state);
+
+    if (chosen >= 0)
+    {
+      lua_pushinteger(state, chosen + 1);
+      return 2;
+    }
+
     return 1;
   }
 
