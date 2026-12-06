@@ -930,8 +930,10 @@ monitoring of the server: closed TurboJedi or a broken SSH connection watch noth
   tells it about a watch a line of `{ raise = true }` has raised, done, and one that has failed or lost its journal,
   error, by the [Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status), OSC 7501: Rex
   shows it on the tab and in its list of sessions while the user is in another one. The record goes once the lines are
-  read or the watch is removed, all of them with TurboJedi. Other terminals are told nothing, tmux and screen do not
-  pass it on; a plugin has nothing to do for it.
+  read or the watch is removed, all of them with TurboJedi. A terminal without it that shows notifications of OSC 9,
+  iTerm2, Ghostty, WezTerm or kitty, known by its answer to XTVERSION, gets a notification of each line raised and of
+  each failure instead. Other terminals are told nothing, tmux and screen do not pass either on; a plugin has nothing to
+  do for it.
 - A watch keeps its last 1000 lines. What it writes and how often is up to the plugin: a log of every entry, a line
   with a count, several lines of text.
 - In the list, Enter shows the lines of a watch, Delete or Backspace removes it after a question. In the lines, Enter

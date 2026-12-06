@@ -67,7 +67,7 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
 - Watches of plugins: entries of a filter as they come, a status and lines of each in a list, F12; Watch 1/3 * in the
   status line tells about new ones, an important one brings the list up with a bell. In a terminal of
   [Rex](https://www.superlogical.com/rex) the tab of TurboJedi tells about it too, and about a watch that has failed,
-  while you are in another one
+  while you are in another one; iTerm2, Ghostty, WezTerm and kitty show a notification of it
 - Arrakis, a client of LLMs: Explain this entry, Explain N marked entries or the errors of a window, Ask Arrakis about
   bookmarks; the answer in a window with a line for the next question, kept in a watch of F12 with the entries it names.
   A model of llama.cpp, Ollama or vLLM on your machine, or a service of OpenAI or Anthropic, several of them in one file
