@@ -926,14 +926,24 @@ monitoring of the server: closed TurboJedi or a broken SSH connection watch noth
 | `watch:context(table)` | the data a layout keeps from now on |
 | `watch:remove()` | the watch goes, with its lines |
 
-- In a terminal of [Rex](https://www.superlogical.com/rex), asked at the start and so over SSH as well, TurboJedi
-  tells it about a watch a line of `{ raise = true }` has raised, done, and one that has failed or lost its journal,
-  error, by the [Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status), OSC 7501: Rex
-  shows it on the tab and in its list of sessions while the user is in another one. The record goes once the lines are
-  read or the watch is removed, all of them with TurboJedi. A terminal without it that shows notifications of OSC 9,
-  iTerm2, Ghostty, WezTerm or kitty, known by its answer to XTVERSION, gets a notification of each line raised and of
-  each failure instead. Other terminals are told nothing, tmux and screen do not pass either on; a plugin has nothing to
-  do for it.
+- TurboJedi tells the terminal about a watch a line of `{ raise = true }` has raised and one that has failed or lost
+  its journal; a plugin has nothing to do for it. The terminal is asked at the start, so over SSH and `sudo` as well,
+  and the first way it takes is used:
+  - [Rex](https://www.superlogical.com/rex) by the
+    [Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status), OSC 7501: a record, done or
+    error, on the tab and in its list of sessions while the user is in another one; it goes once the lines are read or
+    the watch is removed, all of them with TurboJedi;
+  - kitty and any terminal that answers the question of [OSC 99](https://sw.kovidgoyal.net/kitty/desktop-notifications/):
+    a notification of the watch while its window is not in focus, critical for a failure, replaced by the next line and
+    closed once the lines are read;
+  - iTerm2, Ghostty and WezTerm, known by their answer to XTVERSION: a notification of OSC 9 for each line and failure;
+    iTerm2 jumps in the dock and shows the count of such watches in a badge;
+  - foot, and GNOME Terminal, Ptyxis and the others of VTE that have the patch of Fedora or Ubuntu: a notification of
+    OSC 777 with a title;
+  - iTerm2 and WezTerm keep the count in the user variable `turbojedi_watches` as well, empty without any, for the
+    scripts of the user, `user-var-changed` of `wezterm.lua` for one.
+
+  Other terminals are told nothing, tmux and screen do not pass any of it on.
 - A watch keeps its last 1000 lines. What it writes and how often is up to the plugin: a log of every entry, a line
   with a count, several lines of text.
 - In the list, Enter shows the lines of a watch, Delete or Backspace removes it after a question. In the lines, Enter

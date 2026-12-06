@@ -14,33 +14,65 @@
 #include <unistd.h>
 #include <termios.h>
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
 
 // https://www.superlogical.com/rex/docs/build/program-status
+// https://sw.kovidgoyal.net/kitty/desktop-notifications/
 // https://ghostty.org/docs/vt/osc/9
+// https://iterm2.com/documentation-escape-codes.html
 
 #define REPORT_APPLICATION  "turbojedi"
-#define REPORT_TEXT         2048  // Bytes of msg decoded, the limit of the protocol
-#define REPORT_TITLE        192   // Of title
-#define REPORT_MESSAGE      1024  // Bytes of the text of a notification
+#define REPORT_TEXT         2048  // Bytes of a text, msg of OSC 7501 and the body of OSC 99 decoded
+#define REPORT_TITLE        192   // Of a title
+#define REPORT_MESSAGE      1024  // Of the text of a notification of OSC 9 or OSC 777
+#define REPORT_USER         "turbojedi_watches"  // The user variable of iTerm2 and WezTerm, the count of the watches told
 #define REPORT_WAIT         1000  // Milliseconds the terminal has to answer at the start, a round trip of SSH included
-#define REPORT_ANSWER       512   // Bytes of its answers read at most
+#define REPORT_ANSWER       1024  // Bytes of its answers read at most
 
-enum ReportMode
+// What the terminal is told, the first one it takes of the protocols that have a question, else by its name
+enum
 {
-  REPORT_NONE,    // Nothing told
-  REPORT_STATUS,  // Records of OSC 7501, the terminal has said it takes them
-  REPORT_NOTICE   // Notifications of OSC 9 of iTerm2, the terminal is one known to show them
+  REPORT_STATUS    = 1 << 0,  // Records of OSC 7501 on the tab, Rex
+  REPORT_KITTY     = 1 << 1,  // Notifications of OSC 99 replaced and closed with the watch, kitty and the ones that answer
+  REPORT_ITERM     = 1 << 2,  // Notifications of OSC 9 of iTerm2: iTerm2, Ghostty, WezTerm, an older kitty
+  REPORT_RXVT      = 1 << 3,  // Notifications of OSC 777 with a title: foot, VTE with the patch of Fedora and Ubuntu
+  REPORT_ATTENTION = 1 << 4,  // RequestAttention and a badge with the count, OSC 1337 of iTerm2
+  REPORT_VARIABLE  = 1 << 5   // SetUserVar with the count for the scripts of the user, OSC 1337 of iTerm2 and WezTerm
 };
 
-// Terminals that show a notification of OSC 9, by the beginning of their answer to XTVERSION: OSC 9 has no question of
-// its own, and ConEmu takes it for something else
-static const char* const notifying[] = { "iTerm2", "ghostty", "WezTerm", "kitty", nullptr };
+// Terminals by the beginning of their answer to XTVERSION: OSC 9 and OSC 777 have no question of their own, and ConEmu
+// takes OSC 9 for something else
+struct ReportTerminal
+{
+  const char* name;
+  int mode;
+};
 
-static ReportMode mode = REPORT_NONE;
-static std::map<std::string, std::string> records;  // Reported by their ids: the line told, then the sequence
+static const ReportTerminal terminals[] =
+{
+  { "iTerm2",  REPORT_ITERM | REPORT_ATTENTION | REPORT_VARIABLE },
+  { "WezTerm", REPORT_ITERM | REPORT_VARIABLE                    },
+  { "ghostty", REPORT_ITERM                                      },
+  { "kitty",   REPORT_ITERM                                      },
+  { "foot",    REPORT_RXVT                                       },
+  { nullptr,   0                                                 }
+};
+
+// A watch that calls for the user: raised, or failed with number zero
+struct ReportItem
+{
+  std::string title;
+  std::string text;
+  uint64_t number;  // Of the line told, a new one goes again though its text is the same
+  bool failed;
+};
+
+static int mode = 0;
+static size_t told = 0;                             // Watches the badge and the variable count
+static std::map<std::string, std::string> records;  // Told by the ids of the watches, what has been told of each
 
 static int64_t GetMilliseconds()
 {
@@ -78,31 +110,37 @@ static const char* FindAttributes(const char* data, size_t size)
   return nullptr;
 }
 
-// The name of the terminal in its answer to XTVERSION, DCS > | name ST: one of the ones that show notifications
-static bool IsNotifying(const char* data, size_t size)
+// The beginning of the name of the terminal in its answer to XTVERSION, DCS > | name ST, VTE by its answer to the
+// secondary attributes, CSI > 65 ; version ; 1 c
+static int GetTerminalMode(const char* data, size_t size)
 {
   const char* name;
   const char* end;
-  const char* const* known;
+  const ReportTerminal* known;
 
-  if ((name = (const char*)memmem(data, size, "\x1bP>|", 4)) == nullptr)
+  end = data + size;
+
+  if ((name = (const char*)memmem(data, size, "\x1bP>|", 4)) != nullptr)
   {
-    return false;
-  }
+    name += 4;
 
-  name += 4;
-  end   = data + size;
-
-  for (known = notifying; *known != nullptr; known ++)
-  {
-    if (((size_t)(end - name) >= strlen(*known)) &&
-        (strncasecmp(name, *known, strlen(*known)) == 0))
+    for (known = terminals; known->name != nullptr; known ++)
     {
-      return true;
+      if (((size_t)(end - name) >= strlen(known->name)) &&
+          (strncasecmp(name, known->name, strlen(known->name)) == 0))
+      {
+        return known->mode;
+      }
     }
   }
 
-  return false;
+  if (memmem(data, size, "\x1b[>65;", 6) != nullptr)
+  {
+    // GNOME Terminal, Ptyxis and the others of VTE: shown by the patch of Fedora and Ubuntu, ignored without it
+    return REPORT_RXVT;
+  }
+
+  return 0;
 }
 
 bool DetectReports()
@@ -111,14 +149,23 @@ bool DetectReports()
   size_t size;
   ssize_t count;
   int64_t deadline;
-  const char* found;
   const char* attributes;
   struct pollfd descriptor;
   struct termios saved;
   struct termios raw;
   char answer[REPORT_ANSWER];
 
-  static const char question[] = "\x1b]7501;?\x1b\\\x1b[>0q\x1b[c";
+  static const char notifications[] = "\x1b]99;i=" REPORT_APPLICATION ":p=?;";
+
+  // The questions of OSC 7501 and OSC 99, the name, the secondary attributes, then the question every terminal answers:
+  // the answers to the others come before its one or not at all, nobody waits for them. tmux and screen answer the last
+  // three themselves and drop the first two
+  static const char question[] =
+    "\x1b]7501;?\x1b\\"
+    "\x1b]99;i=" REPORT_APPLICATION ":p=?;\x1b\\"
+    "\x1b[>0q"
+    "\x1b[>c"
+    "\x1b[c";
 
   if ((!isatty(STDIN_FILENO)) ||
       (!isatty(STDOUT_FILENO)) ||
@@ -134,9 +181,6 @@ bool DetectReports()
   raw.c_cc[VTIME]  = 0;
   tcsetattr(STDIN_FILENO, TCSANOW, &raw);
 
-  // The question of the protocol, the name of the terminal, then the question every terminal answers: the answers to
-  // the other two come before its one or not at all, nobody waits for them. tmux and screen answer the last two
-  // themselves and drop the first
   count      = write(STDOUT_FILENO, question, sizeof(question) - 1);
   size       = 0;
   attributes = nullptr;
@@ -158,21 +202,26 @@ bool DetectReports()
 
   tcsetattr(STDIN_FILENO, TCSANOW, &saved);
 
-  found = (const char*)memmem(answer, size, "\x1b]7501;?", 8);
-  size  = (attributes != nullptr) ? (attributes - answer) : size;
+  // What has come after the primary attributes is not an answer to the questions
+  size = (attributes != nullptr) ? (attributes - answer) : size;
 
-  if ((found != nullptr) &&
-      (found < answer + size))
+  if (memmem(answer, size, "\x1b]7501;?", 8) != nullptr)
   {
-    // OSC 7501 first: a state that goes once it is read
+    // A state that goes once it is read, nothing else is needed
     mode = REPORT_STATUS;
   }
-  else if (IsNotifying(answer, size))
+  else
   {
-    mode = REPORT_NOTICE;
+    mode = GetTerminalMode(answer, size);
+
+    if (memmem(answer, size, notifications, sizeof(notifications) - 1) != nullptr)
+    {
+      // Notifications of their own in place of the ones by the name
+      mode = (mode & ~(REPORT_ITERM | REPORT_RXVT)) | REPORT_KITTY;
+    }
   }
 
-  return mode != REPORT_NONE;
+  return mode != 0;
 }
 
 // One line the protocol takes: a control of C0 or C1 is a space, the text is cut before a character that goes past the
@@ -275,11 +324,6 @@ static void WriteTerminal(const std::string& sequence)
   (void)length;
 }
 
-static std::string MakeStatus(const std::string& body)
-{
-  return "\x1b]7501;" + body + "\x1b\\";
-}
-
 // The newest line not read, the one that has raised the list or came after it; nullptr without one
 static const JournalWatchLine* GetUnreadLine(const JournalWatch* watch)
 {
@@ -296,18 +340,115 @@ static const JournalWatchLine* GetUnreadLine(const JournalWatch* watch)
   return nullptr;
 }
 
+// The id of OSC 99 of a watch: of this run, a notification of another run of TurboJedi is not replaced
+static std::string GetNotificationID(const std::string& id)
+{
+  std::string result;
+
+  result = REPORT_APPLICATION "-" + std::to_string(getpid()) + "-" + id;
+  std::replace(result.begin(), result.end(), '/', '-');
+  return result;
+}
+
+// A watch calls for the user, or calls again with a new line
+static void Announce(const std::string& id, const ReportItem& item)
+{
+  std::string title;
+  std::string text;
+  std::string notification;
+
+  if (mode & REPORT_STATUS)
+  {
+    WriteTerminal(
+      std::string("\x1b]7501;state=") + (item.failed ? "error" : "done") + ":id=" + id + ":app=" REPORT_APPLICATION +
+      ":title=" + EncodeBase64(MakeLine(item.title, REPORT_TITLE)) +
+      ":msg=" + EncodeBase64(MakeLine(item.text, REPORT_TEXT)) + "\x1b\\");
+    return;
+  }
+
+  title = "TurboJedi: " + item.title;
+  text  = item.failed ? ("failed: " + item.text) : item.text;
+
+  if (mode & REPORT_KITTY)
+  {
+    // Replaces the one of the watch, only while the user looks elsewhere; the title first, then the body that shows it
+    notification = GetNotificationID(id);
+    WriteTerminal(
+      "\x1b]99;i=" + notification + ":d=0:e=1:o=unfocused:u=" + (item.failed ? "2" : "1") +
+      ":f=" + EncodeBase64(REPORT_APPLICATION) + ";" + EncodeBase64(MakeLine(title, REPORT_TITLE)) + "\x1b\\"
+      "\x1b]99;i=" + notification + ":p=body:e=1;" + EncodeBase64(MakeLine(text, REPORT_TEXT)) + "\x1b\\");
+  }
+
+  if (mode & REPORT_ITERM)
+  {
+    // Of a letter first, not of a number and a semicolon of ConEmu
+    WriteTerminal("\x1b]9;" + MakeLine(title + ": " + text, REPORT_MESSAGE) + "\x1b\\");
+  }
+
+  if (mode & REPORT_RXVT)
+  {
+    // The title ends at a semicolon
+    title = MakeLine(title, REPORT_TITLE);
+    std::replace(title.begin(), title.end(), ';', ',');
+    WriteTerminal("\x1b]777;notify;" + title + ";" + MakeLine(text, REPORT_MESSAGE) + "\x1b\\");
+  }
+
+  if (mode & REPORT_ATTENTION)
+  {
+    // The icon in the dock jumps while iTerm2 is not in front
+    WriteTerminal("\x1b]1337;RequestAttention=yes\x1b\\");
+  }
+}
+
+// It does not call anymore: read, removed, or going on again
+static void Withdraw(const std::string& id)
+{
+  if (mode & REPORT_STATUS)
+  {
+    WriteTerminal("\x1b]7501;state=clear:id=" + id + "\x1b\\");
+  }
+
+  if (mode & REPORT_KITTY)
+  {
+    WriteTerminal("\x1b]99;i=" + GetNotificationID(id) + ":p=close;\x1b\\");
+  }
+}
+
+// The count of the watches that call, in the badge and the variable
+static void Count(size_t count)
+{
+  std::string text;
+
+  if (count == told)
+  {
+    return;
+  }
+
+  told = count;
+
+  if (mode & REPORT_ATTENTION)
+  {
+    text = (count == 0) ? std::string() : (count == 1) ? std::string("1 watch") : (std::to_string(count) + " watches");
+    WriteTerminal("\x1b]1337;SetBadgeFormat=" + EncodeBase64(text) + "\x1b\\");
+  }
+
+  if (mode & REPORT_VARIABLE)
+  {
+    text = (count == 0) ? std::string() : std::to_string(count);
+    WriteTerminal("\x1b]1337;SetUserVar=" REPORT_USER "=" + EncodeBase64(text) + "\x1b\\");
+  }
+}
+
 void ReportWatches()
 {
   std::string id;
-  std::string text;
-  std::string sequence;
-  const char* state;
-  uint64_t number;
+  std::string signature;
+  ReportItem item;
   const JournalWatchLine* line;
-  std::map<std::string, std::string> wanted;
+  std::map<std::string, ReportItem> wanted;
   std::map<std::string, std::string>::iterator record;
 
-  if (mode == REPORT_NONE)
+  if (mode == 0)
   {
     return;
   }
@@ -318,42 +459,26 @@ void ReportWatches()
         ((watch->state == WATCH_STOPPED) && (watch->saved.empty())))
     {
       // A watch of a layout whose plugin is not there is not news
-      state  = "error";
-      text   = watch->reason;
-      number = 0;
+      item.text   = watch->reason;
+      item.number = 0;
+      item.failed = true;
     }
     else if ((watch->state != WATCH_REMOVED) &&
              (watch->raised))
     {
-      line   = GetUnreadLine(watch);
-      state  = "done";
-      text   = (line != nullptr) ? line->text : watch->status;
-      number = (line != nullptr) ? line->number : 0;
+      line        = GetUnreadLine(watch);
+      item.text   = (line != nullptr) ? line->text : watch->status;
+      item.number = (line != nullptr) ? line->number : 0;
+      item.failed = false;
     }
     else
     {
       continue;
     }
 
-    id = "watch/" + std::to_string(watch->number);
-
-    if (mode == REPORT_STATUS)
-    {
-      sequence = MakeStatus(
-        std::string("state=") + state + ":id=" + id + ":app=" REPORT_APPLICATION +
-        ":title=" + EncodeBase64(MakeLine(watch->title, REPORT_TITLE)) +
-        ":msg=" + EncodeBase64(MakeLine(text, REPORT_TEXT)));
-    }
-    else
-    {
-      // Of a letter first, not of a number and a semicolon of ConEmu
-      sequence = "\x1b]9;" +
-        MakeLine("TurboJedi: " + watch->title + ((strcmp(state, "error") == 0) ? " failed: " : ": ") + text, REPORT_MESSAGE) + "\x1b\\";
-    }
-
-    // Rex drops a record done once the user is back in the tab and presses a key, TurboJedi is not told; a notification
-    // is shown once: a new line goes again though its text is the same
-    wanted[id] = std::to_string(number) + ";" + sequence;
+    item.title = watch->title;
+    id         = "watch/" + std::to_string(watch->number);
+    wanted[id] = item;
   }
 
   record = records.begin();
@@ -362,8 +487,7 @@ void ReportWatches()
   {
     if (wanted.count(record->first) == 0)
     {
-      // Read, removed, or going on again; a notification shown stays as it is
-      if (mode == REPORT_STATUS) WriteTerminal(MakeStatus("state=clear:id=" + record->first));
+      Withdraw(record->first);
       record = records.erase(record);
       continue;
     }
@@ -371,25 +495,33 @@ void ReportWatches()
     ++ record;
   }
 
-  for (const std::pair<const std::string, std::string>& item : wanted)
+  for (const std::pair<const std::string, ReportItem>& entry : wanted)
   {
-    std::string& last = records[item.first];
+    // Rex drops a record done once the user is back in the tab and presses a key, TurboJedi is not told; a notification
+    // is shown once: a new line goes again though its text is the same
+    signature =
+      std::to_string(entry.second.number) + (entry.second.failed ? "!" : ";") +
+      entry.second.title + "\n" + entry.second.text;
 
-    if (last != item.second)
+    std::string& last = records[entry.first];
+
+    if (last != signature)
     {
-      // Each report replaces its record whole; the number of the line goes before it
-      WriteTerminal(item.second.substr(item.second.find(';') + 1));
-      last = item.second;
+      Announce(entry.first, entry.second);
+      last = signature;
     }
   }
+
+  Count(wanted.size());
 }
 
 void ClearReports()
 {
   for (const std::pair<const std::string, std::string>& record : records)
   {
-    if (mode == REPORT_STATUS) WriteTerminal(MakeStatus("state=clear:id=" + record.first));
+    Withdraw(record.first);
   }
 
   records.clear();
+  Count(0);
 }
