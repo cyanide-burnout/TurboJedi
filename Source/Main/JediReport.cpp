@@ -24,7 +24,7 @@
 #define REPORT_APPLICATION  "turbojedi"
 #define REPORT_TEXT         2048  // Bytes of msg decoded, the limit of the protocol
 #define REPORT_TITLE        192   // Of title
-#define REPORT_NOTICE       1024  // Bytes of the text of a notification
+#define REPORT_MESSAGE      1024  // Bytes of the text of a notification
 #define REPORT_WAIT         1000  // Milliseconds the terminal has to answer at the start, a round trip of SSH included
 #define REPORT_ANSWER       512   // Bytes of its answers read at most
 
@@ -348,7 +348,7 @@ void ReportWatches()
     {
       // Of a letter first, not of a number and a semicolon of ConEmu
       sequence = "\x1b]9;" +
-        MakeLine("TurboJedi: " + watch->title + ((strcmp(state, "error") == 0) ? " failed: " : ": ") + text, REPORT_NOTICE) + "\x1b\\";
+        MakeLine("TurboJedi: " + watch->title + ((strcmp(state, "error") == 0) ? " failed: " : ": ") + text, REPORT_MESSAGE) + "\x1b\\";
     }
 
     // Rex drops a record done once the user is back in the tab and presses a key, TurboJedi is not told; a notification
