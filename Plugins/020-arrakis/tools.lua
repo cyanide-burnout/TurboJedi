@@ -160,18 +160,28 @@ function M.read(job, arguments)
     local item = job.items[math.floor(around)]
     if not item then return ('error: there is no entry [%s]'):format(tostring(arguments.around)) end
 
-    -- The ones before it going older, the ones after it going newer
-    options.limit  = math.max(1, limit // 2)
-    options.before = item
-    local older, why = query(options)
-    if not older then return 'error: ' .. why end
-    if cancelled(why) then return nil end
+    -- It and the ones of the filter around it, limit in all: the ones before it going older, the ones after it going
+    -- newer, a side of none not read
+    local older, newer, why, other = { }, { }, nil, nil
+    local before = (limit - 1) // 2
+    local after  = limit - 1 - before
 
-    options.before = nil
-    options.after  = item
-    local newer, other = query(options)
-    if not newer then return 'error: ' .. other end
-    if cancelled(other) then return nil end
+    if before > 0 then
+      options.limit  = before
+      options.before = item
+      older, why = query(options)
+      if not older then return 'error: ' .. why end
+      if cancelled(why) then return nil end
+    end
+
+    if after > 0 then
+      options.limit  = after
+      options.before = nil
+      options.after  = item
+      newer, other = query(options)
+      if not newer then return 'error: ' .. other end
+      if cancelled(other) then return nil end
+    end
 
     found   = reversed(older)
     found[#found + 1] = item
@@ -189,10 +199,10 @@ function M.read(job, arguments)
     return (stopped and (stopped ~= 'limit')) and 'no entries before the search has stopped, narrow the filter' or 'no entries'
   end
 
-  -- The newest within the budget, as the entries of the request
+  -- The newest within the budget, as the entries of the request: the newest one always, as a request has at least one
   local budget = job.settings.budget
   local first  = #found
-  local size   = 0
+  local size   = #line(found[first]) + 8
 
   while first > 1 do
     local length = #line(found[first - 1]) + 8
