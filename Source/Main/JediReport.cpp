@@ -8,6 +8,8 @@
 
 #include <time.h>
 #include <poll.h>
+#include <ctype.h>
+#include <fcntl.h>
 #include <stdint.h>
 #include <string.h>
 #include <strings.h>
@@ -342,12 +344,42 @@ static const JournalWatchLine* GetUnreadLine(const JournalWatch* watch)
   return nullptr;
 }
 
+// This run among the ones on every host the terminal shows: the boot ID of the host and the pid, a pid alone is not
+// unique among hosts
+static std::string GetRunID()
+{
+  int handle;
+  ssize_t index;
+  ssize_t length;
+  std::string boot;
+  char buffer[64];
+
+  if ((handle = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC)) >= 0)
+  {
+    length = read(handle, buffer, sizeof(buffer));
+    close(handle);
+
+    // Its hex digits, the dashes are the separators of the id
+    for (index = 0; index < length; index ++)
+    {
+      if (isxdigit((unsigned char)buffer[index]))
+      {
+        boot += buffer[index];
+      }
+    }
+  }
+
+  return boot.empty() ? std::to_string(getpid()) : (boot + "-" + std::to_string(getpid()));
+}
+
 // The id of OSC 99 of a watch: of this run, a notification of another run of TurboJedi is not replaced
 static std::string GetNotificationID(const std::string& id)
 {
   std::string result;
 
-  result = REPORT_APPLICATION "-" + std::to_string(getpid()) + "-" + id;
+  static const std::string run = GetRunID();
+
+  result = REPORT_APPLICATION "-" + run + "-" + id;
   std::replace(result.begin(), result.end(), '/', '-');
   return result;
 }
