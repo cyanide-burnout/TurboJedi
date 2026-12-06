@@ -94,7 +94,7 @@ function M.status()
     ('Budget    %d characters of entries'):format(engine.budget),
     ('Timeout   %s'):format((engine.timeout > 0) and (engine.timeout .. ' seconds') or 'none'),
     ('Tokens    %s'):format(engine.tokens or ((engine.format == 'anthropic') and request.TOKENS) or 'of the server'),
-    ('Prompt    %s'):format(engine.prompt or 'built in, with the windows the model suggests'),
+    ('Prompt    %s'):format(engine.prompt or (engine.windows and 'built in, with the windows the model suggests' or 'built in, no windows')),
     ('Tools     %s'):format(engine.tools and ('the model reads the journal, %d turns of calls at most'):format(tools.ROUNDS) or 'none'),
     ('Record    %s'):format(engine.record or 'none'),
     ('Machine   %s'):format((host == 'localhost' or host == '::1' or host:match('^127%.')) and 'this one' or

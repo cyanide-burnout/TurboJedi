@@ -21,7 +21,7 @@ M.TOKENS = 2048    -- Of an answer, Anthropic wants it said: a few sentences of 
 local LEVELS = { [0] = 'EMERG', 'ALERT', 'CRIT', 'ERR', 'WARNING', 'NOTICE', 'INFO', 'DEBUG' }
 
 -- The instructions of the package; prompt of the settings takes their place, and the windows a model may suggest go
--- along only with the ones of the package
+-- along only with the ones of the package, unless windows = no tells the model has not been taught on them
 local INSTRUCTIONS = assert(turbojedi.resource('prompts/instructions.txt')):gsub('%s+$', '')
 local WINDOWS      = assert(turbojedi.resource('prompts/windows.txt')):gsub('%s+$', '')
 
@@ -148,7 +148,8 @@ end
 -- within the budget as well, and the question after them
 function M.request(engine, items, focus, extra)
   local tongue = settings.language(engine)
-  local system = (engine.instructions or (INSTRUCTIONS .. '\n\n' .. WINDOWS)):gsub('{language}', function() return tongue end)
+  local system = engine.instructions or (engine.windows and (INSTRUCTIONS .. '\n\n' .. WINDOWS)) or INSTRUCTIONS
+  system = system:gsub('{language}', function() return tongue end)
   local user   = listing(engine, items)
   local notes  = extra and extra.notes
 

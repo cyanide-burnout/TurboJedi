@@ -94,6 +94,16 @@ local function engine(common, section, name, files, where)
 
   settings.tools = (tools == 'yes') or ((tools == nil) and (settings.format ~= 'openai') and (settings.prompt == nil))
 
+  -- The windows a model suggests at the end of an answer, told with the instructions of the package: a model of one's own
+  -- not taught on them has the instructions alone, as prompt of one's own has
+  local windows = settings.windows and settings.windows:lower()
+
+  if windows and (windows ~= 'yes') and (windows ~= 'no') then
+    error(('%s%s has windows = %s, yes or no'):format(where, name and (', the engine ' .. name .. ' there,') or '', settings.windows))
+  end
+
+  settings.windows = (windows ~= 'no')
+
   if settings.prompt then
     -- Instructions of one's own, the ones a model has been taught on
     local file = io.open(settings.prompt)

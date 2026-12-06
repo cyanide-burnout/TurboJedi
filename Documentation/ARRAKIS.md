@@ -79,6 +79,9 @@ record   = /var/tmp/arrakis.jsonl
 # the model reads the journal by itself before it answers: yes for anthropic and responses,
 # no for openai, where a server of your own takes them only when started for them, and for prompt
 tools    = yes
+# the windows the model may suggest go along with the instructions built in: no for a model
+# of your own not taught on them, the instructions alone
+windows  = yes
 ```
 
 A line is `key = value` to its end, a comment is a line of its own that starts with `#`. `prompt` and `record` are for a
@@ -87,7 +90,8 @@ model of your own: `record` keeps what a large model has answered on your journa
 `prompts/instructions.txt` of `020-arrakis/`, the file to start from. The record holds the entries: it is made with 0600, and
 written only when it is a file of the user alone, not a link. The record keeps the first request of a job and its answer, the
 readings of the tools and the questions after it left out. `prompt` of your own goes without the windows of the
-instructions built in, `prompts/windows.txt`: add its text to your file when your model has been taught it. Under `sudo`, `prompt` and `record` of your own file
+instructions built in, `prompts/windows.txt`: add its text to your file when your model has been taught it. `windows = no`
+sends the instructions built in without them, for a model taught on those alone. Under `sudo`, `prompt` and `record` of your own file
 are left out, and the console tells so: root reads and writes no path a user names, give them in
 `/etc/turbojedi/arrakis.conf` then.
 
@@ -248,7 +252,9 @@ cache of prompts in memory and on Linux on the CPU alone, as the memory of the m
 `arrakis.d/50-local.conf`: an engine for each language the model answers in, as `languages` of its manifest tells,
 `arrakis-s-ru` and `arrakis-s-en`, each with its `language`, so Choose the model of the Plugins menu chooses the
 language as well and keeps it with the model; without `languages`, one engine, `local`, of the language of the
-settings. `arrakis.conf` stays as it is. Last, it asks the model once.
+settings. A model taught on the windows has `windows` in its manifest, the sha256 of `prompts/windows.txt` it has been
+taught on, and is not offered with other windows of the plugin; one without `windows` gets `windows = no`. `arrakis.conf`
+stays as it is. Last, it asks the model once.
 
 | Run | Files | Service | Engines |
 |---|---|---|---|

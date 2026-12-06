@@ -272,10 +272,11 @@ fi
 BEFORE=$(Recall model)
 [ -z "$BEFORE" ] || Running || BEFORE=
 
-# The plugin of the installed TurboJedi: its instructions are what a model has to be taught on, and arrakis.d is read
-# since 0.21
+# The plugin of the installed TurboJedi: its instructions are what a model has to be taught on, its windows what a model
+# taught on them has to be taught on as well, and arrakis.d is read since 0.21
 
 PLUGIN=
+WINDOWS=
 
 if [ "$SYSTEM" = Linux ]
 then
@@ -289,10 +290,11 @@ then
   [ -n "$PLUGIN" ] || Fail "TurboJedi has no plugin of Arrakis, 020-arrakis: TurboJedi 0.21 or later is needed"
   grep -q 'arrakis\.d' "$PLUGIN/settings.lua" || Fail "the plugin of Arrakis reads no arrakis.d: TurboJedi 0.21 or later is needed"
   INSTRUCTIONS=$(Hash "$PLUGIN/prompts/instructions.txt")
+  [ -r "$PLUGIN/prompts/windows.txt" ] && WINDOWS=$(Hash "$PLUGIN/prompts/windows.txt")
 fi
 
 # The models of the manifest, a line each: name, url, sha256, size, memory, free, grade, context, thinking, budget,
-# instructions, license, languages as ru,en; it is plain JSON of a script, one object a model, taken as one line: awk
+# instructions, license, languages as ru,en, windows; it is plain JSON of a script, one object a model, taken as one line: awk
 # of macOS splits a record of another RS at its line breaks
 
 LIST=$(curl -fsSL --retry 3 "$MANIFEST") || Fail "the manifest $MANIFEST cannot be read"
@@ -323,7 +325,7 @@ LIST=$(printf '%s\n' "$LIST" | tr -d '\r\n' | awk '
       text = parts[index_]
       print get(text, "name"), get(text, "url"), get(text, "sha256"), get(text, "size"), get(text, "memory"), get(text, "free"),
             get(text, "grade"), get(text, "context"), get(text, "thinking"), get(text, "budget"), get(text, "instructions"),
-            get(text, "license"), list(text, "languages")
+            get(text, "license"), list(text, "languages"), get(text, "windows")
     }
   }')
 
@@ -346,7 +348,7 @@ NUMBER=0
 CHOSEN=
 FITTING=
 
-while read -r NAME URL SHA SIZE MEMORY NEED GRADE CONTEXT THINKING BUDGET TAUGHT LICENSE SPOKEN
+while read -r NAME URL SHA SIZE MEMORY NEED GRADE CONTEXT THINKING BUDGET TAUGHT LICENSE SPOKEN WINDOWED
 do
   NUMBER=$((NUMBER + 1))
   NOTE=
@@ -355,6 +357,9 @@ do
   then
     # Taught on another request of the plugin than the one of this TurboJedi: it would answer worse than its grade
     NOTE="taught on other instructions of the plugin than these, not taken"
+  elif [ -n "$PLUGIN" ] && [ "$WINDOWED" != - ] && [ "$WINDOWED" != "$WINDOWS" ]
+  then
+    NOTE="taught on other windows of the plugin than these, not taken"
   elif [ "$NEED" -gt "$SPARE" ]
   then
     NOTE="needs $NEED MB free"
@@ -392,11 +397,18 @@ LINE=$(printf '%s\n' "$LIST" | awk -v name="$CHOSEN" '$1 == name')
 set -- $LINE
 NAME=$1 URL=$2 SHA=$3 SIZE=$4 MEMORY=$5 NEED=$6 GRADE=$7 CONTEXT=$8 THINKING=$9
 shift 9
-BUDGET=$1 TAUGHT=$2 SPOKEN=$4
+BUDGET=$1 TAUGHT=$2 SPOKEN=$4 WINDOWED=$5
 
 if [ -n "$PLUGIN" ] && [ "$TAUGHT" != "$INSTRUCTIONS" ]
 then
   Fail "$NAME is taught on other instructions of the plugin than the ones of this TurboJedi, a model of its own is to come"
+fi
+
+# A model taught on the windows of the plugin as well has them in the manifest; one not taught on them is not told them,
+# windows = no: it would not suggest any, and they would make the instructions three times as long
+if [ -n "$PLUGIN" ] && [ "$WINDOWED" != - ] && [ "$WINDOWED" != "$WINDOWS" ]
+then
+  Fail "$NAME is taught on other windows of the plugin than the ones of this TurboJedi, a model of its own is to come"
 fi
 
 [ "$NEED" -le "$SPARE" ] || Say "$NAME needs $NEED MB of free memory, $SPARE MB are: it may swap or be killed"
@@ -616,9 +628,10 @@ then
 
     if [ "$SPOKEN" = - ]
     then
-      echo "url    = http://127.0.0.1:$PORT/v1/chat/completions"
-      echo "model  = $NAME"
-      echo "budget = $BUDGET"
+      echo "url     = http://127.0.0.1:$PORT/v1/chat/completions"
+      echo "model   = $NAME"
+      echo "budget  = $BUDGET"
+      if [ "$WINDOWED" = - ]; then echo "windows = no"; fi
     else
       for CODE in $(printf '%s' "$SPOKEN" | tr ',' ' ')
       do
@@ -628,6 +641,7 @@ then
         echo "model    = $NAME"
         echo "budget   = $BUDGET"
         echo "language = $CODE"
+        if [ "$WINDOWED" = - ]; then echo "windows  = no"; fi
       done
     fi
   } > "$DROP/$ENGINE"
