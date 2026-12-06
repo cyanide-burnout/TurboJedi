@@ -278,7 +278,8 @@ static void Withdraw(const std::string& id)
   }
 }
 
-// The count of the watches that call, in the badge and the variable
+// The count of the watches that call: in the title of the window in every terminal, the ones that tell nothing else
+// and tmux included; in the badge and the variable
 static void Count(size_t count)
 {
   int mode;
@@ -291,6 +292,9 @@ static void Count(size_t count)
 
   told = count;
   mode = GetReportMode();
+  text = (count == 0) ? std::string("TurboJedi") : ("TurboJedi (" + std::to_string(count) + ")");
+
+  WriteTerminal("\x1b]2;" + text + "\x07");
 
   if (mode & TERMINAL_ATTENTION)
   {
@@ -313,11 +317,6 @@ void ReportWatches()
   const JournalWatchLine* line;
   std::map<std::string, ReportItem> wanted;
   std::map<std::string, std::string>::iterator record;
-
-  if (GetReportMode() == 0)
-  {
-    return;
-  }
 
   for (JournalWatch* watch : ListPluginWatches())
   {
