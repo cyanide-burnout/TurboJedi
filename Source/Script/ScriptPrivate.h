@@ -77,11 +77,13 @@ extern "C" int luaopen_lsqlite3(lua_State* state);
 #define PHASE_EVENT   8   // A callback of poll(), timeout() or fetch() runs
 #define PHASE_ENTRY   16  // A callback of watch() runs, with an entry or a gap
 #define PHASE_RESTORE 32  // A function of on('restore') runs for a watch of a layout
-#define PHASE_DO      (PHASE_ACTION | PHASE_EVENT | PHASE_ENTRY)                                // Dialogs and commands
-#define PHASE_WATCH   (PHASE_LOAD | PHASE_ACTION | PHASE_EVENT | PHASE_ENTRY | PHASE_RESTORE)  // Watches and timers are set
-#define PHASE_READ    (PHASE_MENU | PHASE_ACTION)                                               // The journal is read for the plugin
-#define PHASE_MARK    (PHASE_ACTION | PHASE_ENTRY)                                              // Lines are marked in a window
-#define PHASE_FIELD   (PHASE_LOAD | PHASE_ACTION)                                               // The values of a field are read, not while the menu waits
+#define PHASE_LINE    64  // The action of a line of a watch runs: an action of the journal the watch has been made in
+#define PHASE_DO      (PHASE_ACTION | PHASE_EVENT | PHASE_ENTRY | PHASE_LINE)                                // Dialogs and commands
+#define PHASE_WATCH   (PHASE_LOAD | PHASE_ACTION | PHASE_EVENT | PHASE_ENTRY | PHASE_LINE | PHASE_RESTORE)  // Watches and timers are set
+#define PHASE_READ    (PHASE_MENU | PHASE_ACTION | PHASE_LINE)                                               // The journal is read for the plugin
+#define PHASE_MARK    (PHASE_ACTION | PHASE_ENTRY | PHASE_LINE)                                              // Lines are marked in a window
+#define PHASE_FIELD   (PHASE_LOAD | PHASE_ACTION | PHASE_LINE)                                               // The values of a field are read, not while the menu waits
+#define PHASE_OPEN    (PHASE_ACTION | PHASE_LINE)                                                            // A window is opened
 
 #define FETCH_STEP         20      // Milliseconds it is waited for between the events of its dialog
 
@@ -276,8 +278,9 @@ template <Body body, int needed> static int Call(lua_State* state)
       case PHASE_MENU:   return luaL_error(state, "items are added only by a handler while it makes the menu");
       case PHASE_ACTION: return luaL_error(state, "the window of the menu is there only for an action chosen from it");
       case PHASE_WATCH:  return luaL_error(state, "watches and timers are set by a plugin loaded, an action or a callback");
-      case PHASE_READ:   return luaL_error(state, "the journal is read for a handler or an action");
+      case PHASE_READ:   return luaL_error(state, "the journal is read for a handler, an action or the action of a line of a watch");
       case PHASE_MARK:   return luaL_error(state, "lines are marked by an action or a callback of a watch");
+      case PHASE_OPEN:   return luaL_error(state, "a window is opened by an action or the action of a line of a watch");
       case PHASE_FIELD:  return luaL_error(state, "the values of a field are read while the plugin is loaded or by an action, the menu does not wait for them");
       default:           return luaL_error(state, "dialogs and commands are used only by an action or a callback");
     }

@@ -275,7 +275,7 @@ static const luaL_Reg functions[] =
   { "popup",           Call<AskPopup,        PHASE_DO>     },
   { "copy",            Call<Copy,            PHASE_DO>     },
   { "execute",         Call<Execute,         PHASE_DO>     },
-  { "open",            Call<Open,            PHASE_ACTION> },
+  { "open",            Call<Open,            PHASE_OPEN>   },
   { "find",            Call<Find,            PHASE_ACTION> },
   { "seek",            Call<Seek,            PHASE_ACTION> },
   { "query",           Call<Query,           PHASE_READ>   },

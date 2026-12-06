@@ -65,7 +65,7 @@ static JournalFilter GetWatchBase()
   JournalWatch* parent;
   JournalFilter base;
 
-  parent         = (phase == PHASE_ENTRY) ? FindJournalWatch(watching) : nullptr;
+  parent         = ((phase == PHASE_ENTRY) || (phase == PHASE_LINE)) ? FindJournalWatch(watching) : nullptr;
   base           = JournalFilter { };
   base.columns   = JOURNAL_COLUMN_DEFAULT;
   base.highlight = JOURNAL_HIGHLIGHT_BUILTIN;
@@ -996,6 +996,7 @@ bool RunPluginWatchLine(JournalWatch* watch, uint64_t line)
   int base;
   int number;
   std::string name;
+  JournalFilter filter;
 
   if (state == nullptr)
   {
@@ -1013,7 +1014,8 @@ bool RunPluginWatchLine(JournalWatch* watch, uint64_t line)
     return false;
   }
 
-  // action(watch, line) as a callback of the watch: dialogs, commands and requests, mark() in its window
+  // action(watch, line) as an action of the journal the watch has been made in: dialogs, commands and requests, queries
+  // and windows of that journal, mark() in the window of the watch. Its filter copied, the action may remove the watch
   lua_remove(state, base + 2);
   lua_remove(state, base + 2);
   lua_rawgeti(state, LUA_REGISTRYINDEX, watch->self);
@@ -1021,22 +1023,26 @@ bool RunPluginWatchLine(JournalWatch* watch, uint64_t line)
 
   number   = watch->number;
   name     = watch->plugin;
-  phase    = PHASE_ENTRY;
+  filter   = watch->filter;
+  phase    = PHASE_LINE;
   plugin   = name;
   watching = number;
   origin   = GetWatchWindow(watch);
+  basis    = &filter;
 
   if (lua_pcall(state, 2, 0, base + 1) != LUA_OK)
   {
     phase    = PHASE_IDLE;
     watching = 0;
     origin   = nullptr;
+    basis    = nullptr;
     ShowErrors({ name + ": " + GetError(state) });
   }
 
   phase    = PHASE_IDLE;
   watching = 0;
   origin   = nullptr;
+  basis    = nullptr;
   lua_settop(state, base);
   changed  = true;
   return true;
