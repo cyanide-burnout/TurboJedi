@@ -146,7 +146,8 @@ local function cancelled(stopped)
   return stopped == 'cancel'
 end
 
-local function read(job, arguments)
+-- The lines of read_journal of a filter, numbered on in the job; nil when the user has cancelled the reading
+function M.read(job, arguments)
   local options, failure = filter(arguments)
   if not options then return 'error: ' .. failure end
 
@@ -242,7 +243,7 @@ end
 
 -- The text of the result of a call of a tool, an error of it told the model as one; nil when the user has cancelled
 function M.run(job, call)
-  if call.name == 'read_journal' then return read(job, call.arguments) end
+  if call.name == 'read_journal' then return M.read(job, call.arguments) end
   if call.name == 'field_values' then return values(job, call.arguments) end
   return 'error: there is no tool ' .. tostring(call.name)
 end
@@ -263,7 +264,7 @@ function M.windows(text)
       local options = filter(value)
       if options then
         local title = (type(value.title) == 'string') and (value.title ~= '') and value.title or json
-        found[#found + 1] = { title = request.clip(title, 80), options = options }
+        found[#found + 1] = { title = request.clip(title, 80), options = options, arguments = value }
       end
     else
       kept[#kept + 1] = part

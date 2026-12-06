@@ -25,7 +25,7 @@ local function shown(job, index)
   return job.shown[index] .. (job.cut[index] and CUT or '')
 end
 
-local converse
+local converse, look
 
 -- A failure in the watch and on the screen; the window has told it, so the line comes read. A question that has no
 -- answer is not a part of the conversation, nor are the calls of tools made for it
@@ -67,7 +67,7 @@ local function ask(job)
 end
 
 -- The answer has come: its text in the watch and on the screen, the entries it names as lines that go to them, the
--- windows it suggests as lines that open them. The window shows it, so the lines come read and the watch does not call
+-- windows it suggests as lines that open them or ask about them. The window shows it, so the lines come read and the watch does not call
 -- for attention. asked is the line of the question that gets the index of its answer
 local function done(code, body, more, job, mark, asked)
   local engine = job.settings
@@ -107,11 +107,11 @@ local function done(code, body, more, job, mark, asked)
 
   for _, window in ipairs(windows) do
     titles[#titles + 1] = '» ' .. window.title
-    job.watch:add('» ' .. window.title, nil, { quiet = true, action = function() tools.open(window) end })
+    job.watch:add('» ' .. window.title, nil, { quiet = true, action = function() look(job, window) end })
   end
 
   if #titles > 0 then
-    cleaned = ('%s\n\nWindows to open, lines of %s in F12:\n%s'):format(cleaned, job.title, table.concat(titles, '\n'))
+    cleaned = ('%s\n\nWindows to open or to ask about, lines of %s in F12:\n%s'):format(cleaned, job.title, table.concat(titles, '\n'))
   end
 
   -- Enter or a double click on the answer in the watch brings it back with a line for a question
@@ -126,20 +126,17 @@ local function done(code, body, more, job, mark, asked)
   converse(job)
 end
 
--- An answer of a job, the last one without the index of its message, with a line for a question under it: the question
--- goes with the whole conversation of the job, the entries, the calls of tools, the answers and the questions before
--- it, and its answer comes the same way
-converse = function(job, index)
-  local engine   = job.settings
-  local question = turbojedi.message(shown(job, index or job.last), job.title, { input = '~Q~uestion about the answer' })
-  if not question then return end
+-- A question in the conversation of the job, label its line in the watch: it goes with the whole conversation, the
+-- entries, the calls of tools, the answers and the questions before it, and its answer comes as the others have
+local function put(job, content, label)
+  local engine = job.settings
+  local mark   = #job.messages
 
-  local mark = #job.messages
-  job.messages[mark + 1] = { role = 'user', content = question .. '\n\nAnswer in ' .. settings.language(engine) .. '.' }
+  job.messages[mark + 1] = { role = 'user', content = content .. '\n\nAnswer in ' .. settings.language(engine) .. '.' }
 
   -- The question in the watch brings its answer back, once it has come
   local asked = { }
-  local added = job.watch:add('? ' .. question, nil, { quiet = true, action = function() converse(job, asked.index) end })
+  local added = job.watch:add('? ' .. label, nil, { quiet = true, action = function() converse(job, asked.index) end })
 
   -- The token of a sign-in renewed when it ends soon
   local ready, reason = oauth.ready(engine)
@@ -160,6 +157,28 @@ converse = function(job, index)
   end
 
   done(code, body, more, job, mark, asked)
+end
+
+-- An answer of a job, the last one without the index of its message, with a line for a question under it
+converse = function(job, index)
+  local question = turbojedi.message(shown(job, index or job.last), job.title, { input = '~Q~uestion about the answer' })
+  if question then put(job, question, question) end
+end
+
+-- A window the answer has suggested: opened for the user, or the model asked to look into it, the entries of its
+-- filter read as read_journal reads them and sent with the question, so that a model without tools gets them too
+look = function(job, window)
+  local _, chosen = turbojedi.popup({ '~O~pen the window', '~A~sk Arrakis about it' }, window.title)
+
+  if chosen == 1 then
+    tools.open(window)
+  elseif chosen == 2 then
+    job.watch:status(('reading the journal for %s'):format(job.settings.host))
+    local entries = tools.read(job, window.arguments)
+    if not entries then return job.watch:status('done') end
+    put(job, ('Look into the window you have suggested, %s. Its entries:\n%s\n\nWhat do they tell, and what is to look at next?'):format(window.title, entries),
+      'Look into ' .. window.title)
+  end
 end
 
 -- A request of a job waits for its answer in a window with the seconds so far and Cancel, the windows go on meanwhile

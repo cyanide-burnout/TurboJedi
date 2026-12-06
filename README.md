@@ -74,7 +74,7 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
 - Arrakis, a client of LLMs: Explain this entry, Explain N marked entries or the errors of a window, Ask Arrakis about
   bookmarks; the answer in a window with a line for the next question, kept in a watch of F12 with the entries it names.
   The model reads more of the journal by itself before it answers, and suggests windows to look further in, lines of
-  the watch that open them.
+  the watch that open them or ask it about them.
   A model of llama.cpp, Ollama or vLLM on your machine, or a service of OpenAI or Anthropic, several of them in one file
   to compare; an address off the machine is asked about before the first request. Models of its own taught on journals,
   set up by `arrakis-local.sh`, see [A model of Arrakis](#a-model-of-arrakis); the plan of ChatGPT of the user, signed in
