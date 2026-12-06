@@ -383,8 +383,8 @@ bool AskActionText(const char* title, const std::string& text, const std::string
   std::vector<std::string> rows;
   char data[INPUT_LENGTH + 1];
 
-  // As wide as the desktop lets a text be read, as high as its rows, the list and the line under them need; the list
-  // shows 5 items at most and scrolls past them
+  // As wide as the desktop lets a text be read, as high as its rows, the list and the line under them need, a blank row
+  // between the text and them; the list shows 5 items at most and scrolls past them
   desktop = TProgram::deskTop->getExtent();
   width   = std::min(100, desktop.b.x - 4);
 
@@ -397,16 +397,16 @@ bool AskActionText(const char* title, const std::string& text, const std::string
   shown   = std::min<int>(items.size(), 5);
   under   = shown ? (shown + 1) : 0;
   rows    = Wrap(Split(text), width - 5);
-  height  = std::max(std::min((int)rows.size() + 8 + under, desktop.b.y - 2), std::min(11 + under, desktop.b.y));
+  height  = std::max(std::min((int)rows.size() + 9 + under, desktop.b.y - 2), std::min(12 + under, desktop.b.y));
   dialog  = new AnswerDialog(TRect(0, 0, width, height), title, text);
-  bar     = new TScrollBar(TRect(width - 2, 1, width - 1, height - 7 - under));
+  bar     = new TScrollBar(TRect(width - 2, 1, width - 1, height - 8 - under));
   line    = new TInputLine(TRect(3, height - 6, width - 3, height - 5), INPUT_LENGTH);
   list    = nullptr;
   chosen  = -1;
 
   dialog->options |= ofCentered;
   dialog->insert(bar);
-  dialog->insert(new AnswerPage(TRect(1, 1, width - 2, height - 7 - under), bar, rows));
+  dialog->insert(new AnswerPage(TRect(1, 1, width - 2, height - 8 - under), bar, rows));
 
   if (shown > 0)
   {
