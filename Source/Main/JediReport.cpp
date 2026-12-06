@@ -195,6 +195,12 @@ static std::string GetRunID()
   return boot.empty() ? std::to_string(getpid()) : (boot + "-" + std::to_string(getpid()));
 }
 
+// The id of a record of OSC 7501 of a watch: the panes of tmux share one tab of Rex, the records of each run apart
+static std::string GetRecordID(const std::string& id)
+{
+  return (GetTerminalFeatures() & TERMINAL_TMUX) ? (std::to_string(getpid()) + "/" + id) : id;
+}
+
 // The id of OSC 99 of a watch: of this run, a notification of another run of TurboJedi is not replaced
 static std::string GetNotificationID(const std::string& id)
 {
@@ -220,7 +226,7 @@ static void Announce(const std::string& id, const ReportItem& item)
   if (mode & TERMINAL_STATUS)
   {
     PassTerminal(
-      std::string("\x1b]7501;state=") + (item.failed ? "error" : "done") + ":id=" + id + ":app=" REPORT_APPLICATION +
+      std::string("\x1b]7501;state=") + (item.failed ? "error" : "done") + ":id=" + GetRecordID(id) + ":app=" REPORT_APPLICATION +
       ":title=" + EncodeBase64(MakeLine(item.title, REPORT_TITLE)) +
       ":msg=" + EncodeBase64(MakeLine(item.text, REPORT_TEXT)) + "\x1b\\");
     return;
@@ -269,7 +275,7 @@ static void Withdraw(const std::string& id)
 
   if (mode & TERMINAL_STATUS)
   {
-    PassTerminal("\x1b]7501;state=clear:id=" + id + "\x1b\\");
+    PassTerminal("\x1b]7501;state=clear:id=" + GetRecordID(id) + "\x1b\\");
   }
 
   if (mode & TERMINAL_NOTIFICATION)
@@ -312,15 +318,11 @@ static void Count(size_t count)
 void ReportWatches()
 {
   std::string id;
-  std::string prefix;
   std::string signature;
   ReportItem item;
   const JournalWatchLine* line;
   std::map<std::string, ReportItem> wanted;
   std::map<std::string, std::string>::iterator record;
-
-  // The panes of tmux share one tab of Rex, the records of each run apart
-  prefix = (GetTerminalFeatures() & TERMINAL_TMUX) ? (std::to_string(getpid()) + "/") : std::string();
 
   for (JournalWatch* watch : ListPluginWatches())
   {
@@ -346,7 +348,7 @@ void ReportWatches()
     }
 
     item.title = watch->title;
-    id         = prefix + "watch/" + std::to_string(watch->number);
+    id         = "watch/" + std::to_string(watch->number);
     wanted[id] = item;
   }
 
