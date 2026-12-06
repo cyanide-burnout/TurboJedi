@@ -174,8 +174,10 @@ bool DetectReports()
     return false;
   }
 
-  // The answers are read as they come, nothing of them shown
-  raw              = saved;
+  // The answers are read as they come, nothing of them shown. Keys pressed meanwhile are read with them and lost: Turbo
+  // Vision takes no bytes read before it, and TIOCSTI that would give them back to the terminal is off since Linux 6.2.
+  // It is one round trip to the terminal, the whole wait only when the terminal does not answer at all
+  raw            = saved;
   raw.c_lflag     &= ~(ICANON | ECHO);
   raw.c_cc[VMIN]   = 0;
   raw.c_cc[VTIME]  = 0;
