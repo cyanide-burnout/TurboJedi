@@ -3,6 +3,32 @@
 Every release has a theme of its own, the patch releases after it finish the same one. Packages of every release are on
 the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases).
 
+## 0.22 — 2026-12-07
+
+Arrakis looks into the journal by itself: it reads more of it before it answers, suggests windows to look further in
+and goes on with them as you choose; the terminal tells about the watches while you are elsewhere.
+
+- Arrakis gives the model tools, `read_journal` of a filter or around an entry and `field_values` of a field, and the
+  model reads what it needs before it answers, 8 turns of calls at most, the entries it reads numbered on after the
+  ones of the request; Anthropic, OpenAI Responses and a server of the API of OpenAI started for tools take them,
+  `tools = yes|no` in `arrakis.conf`, Status tells it
+- An answer suggests up to three windows of the journal, a list in its dialog under the text: Enter on one opens it or
+  asks Arrakis about it, its entries going to the model as the next question of the conversation. `windows = no` sends
+  the instructions without them, for a model of your own not taught on them; `arrakis-local.sh` writes it for a model
+  the manifest tells no windows of and refuses one taught on other windows than the ones of the plugin
+- Ask... of the Plugins menu takes a question of your own about the journal of the window, with its newest entries
+- Plugins: `message()` with `input` takes `items`, a list between the text and the line, and gives `nil` and the index
+  of the one chosen; the action of a line of a watch runs in the journal the watch has been made in, `query()` and
+  `open()` there; `fetch()` takes `socket`, a Unix socket of this machine, such as the one of Rex Server or Docker
+- Watches tell about themselves outside TurboJedi: in a terminal of [Rex](https://www.superlogical.com/rex) the tab of
+  TurboJedi, asked for by OSC 7501 and so over SSH and sudo too, tells a new important line and a watch that has failed
+  and is cleared once read; kitty, iTerm2, Ghostty, WezTerm, foot and GNOME Terminal show a notification of it, OSC 9,
+  99 or 777, and the title of the window counts the watches that call in any terminal, TurboJedi (2)
+- While TurboJedi waits with a dialog, for a journal or for an answer to a plugin, Ghostty 1.2, kitty 0.47 and iTerm2
+  3.6.6 show a progress bar of it, OSC 9;4. Behind tmux that passes the sequences of the pane on,
+  `set -g allow-passthrough all`, the terminal is asked and told through it
+- deb-get installs TurboJedi on Debian and Ubuntu; ARRAKIS.md tells Ollama Cloud with a key of the account
+
 ## 0.21 — 2026-12-04
 
 Arrakis without a service of one's own to pay for: models of its own on the machine itself, or the ChatGPT plan you
