@@ -530,7 +530,8 @@ EFFECTS = ('none', 'screen')  # What an agent may call: a method that reads, or 
 LIMITS = {'u': (0, 0xffffffff), 'i': (-0x80000000, 0x7fffffff), 't': (0, 0xffffffffffffffff),
           'x': (-0x8000000000000000, 0x7fffffffffffffff)}
 JSON = {'s': {'type': 'string'}, 'b': {'type': 'boolean'}, 'd': {'type': 'number'},
-        'as': {'type': 'array', 'items': {'type': 'string'}}, 'a{sv}': {'type': 'object'}}
+        'as': {'type': 'array', 'items': {'type': 'string'}}, 'a{sv}': {'type': 'object'},
+        'aa{sv}': {'type': 'array', 'items': {'type': 'object'}}}
 DEPTH = 16  # Objects and lists in one another a value may have, far less than D-Bus takes
 
 
@@ -581,11 +582,13 @@ def convert(name, kind, value):
         return dbus.Array(value, signature='s')
     if kind == 'a{sv}' and isinstance(value, dict):
         return variant(name, value)
+    if kind == 'aa{sv}' and isinstance(value, list) and all(isinstance(item, dict) for item in value):
+        return dbus.Array([variant(name, item, 1) for item in value], signature='a{sv}')
     if kind in LIMITS and integer and (LIMITS[kind][0] <= value <= LIMITS[kind][1]):
         return {'u': dbus.UInt32, 'i': dbus.Int32, 't': dbus.UInt64, 'x': dbus.Int64}[kind](value)
 
     raise Failure('argument %s is %s, the value given is not' % (name, {'s': 'a string', 'b': 'true or false',
-                  'd': 'a number', 'as': 'a list of strings', 'a{sv}': 'an object', 'u': 'a whole number of 0 to 4294967295',
+                  'd': 'a number', 'as': 'a list of strings', 'a{sv}': 'an object', 'aa{sv}': 'a list of objects', 'u': 'a whole number of 0 to 4294967295',
                   'i': 'a whole number of 32 bits', 't': 'a whole number of 0 or more', 'x': 'a whole number of 64 bits'}[kind]))
 
 

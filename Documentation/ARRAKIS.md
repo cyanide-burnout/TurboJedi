@@ -13,14 +13,10 @@ entries the window shows within `budget`; a model with tools reads the rest of w
 arrakis there tells the settings in effect and the files they come from, and sends a short request to see that the
 service answers.
 
-A list of bookmarks has Ask Arrakis about them, see [BOOKMARKS.md](BOOKMARKS.md): the bookmarks with their times,
-topics and comments and the copies of their entries, the model asked what they have in common, whether what they have
-found comes back and when, and what to look at next. A pile gathered over weeks is told at once, rotated entries
-included. A comment is what an investigation has found, so when `budget` has no room for all, the detail goes first,
-never the time the list spans: all bookmarks with their first three entries, then with their first entry, then their
-comments alone, and past that the comments of a sample evenly over their time, the oldest and the newest among them,
-with how many bookmarks there are by day, week or month for all of them. The request tells the model which, and not
-to take a sample for the whole history.
+A list of bookmarks has Ask Arrakis about them, see [BOOKMARKS.md](BOOKMARKS.md), by the method `explain` below: the
+bookmarks with their times, topics and comments and the copies of their entries, the model asked what they have in
+common, whether what they have found comes back and when, and what to look at next. A pile gathered over weeks is told
+at once, rotated entries included.
 
 Under the answer is a line for a question about it, what a number of an error means for one: Ask sends it with the
 entries, the answer and the questions before it, as a conversation of that job alone, waits for the answer in a
@@ -359,5 +355,30 @@ turbojedi.on('invoke', 'hours', function()
   return { hours = seconds // 3600 }
 end, { description = 'How long this server has been up, in hours', effect = 'none', arguments = { } })
 ```
+
+## explain
+
+Arrakis offers a method of its own by `on('invoke')`, `explain`, of the effect `screen`: the model asked about entries,
+or about notes kept over time, by another plugin, a program on the bus or an agent over MCP, see
+[LUA.md](LUA.md#methods-for-the-bus) and [MCP.md](MCP.md). A list of bookmarks calls it for Ask Arrakis about them.
+
+| Value | |
+|---|---|
+| `entries` | `aa{sv}`: entries as `query()`, `Query()` and `GetEntry()` give them, or records of `cursor` and `fields` as the answers of methods have them |
+| `notes` | `aa{sv}`: notes, each `{ time, text, entries, count }`, `time` in microseconds, `text` what it tells, `entries` the ones it rests on as above, `count` how many it has in all |
+| `question` | what the model is asked of them; by default what entries tell, or what notes have in common, `prompts/notes.txt` |
+| `what` | what they are, for the title of the watch |
+
+The request waits in its window with Cancel and the job has a watch of its own, as one of the menu; the answer is given
+back, `answer` and `watch`, the number of the watch, or `error` and why. Called from a plugin the answer opens on the
+screen as well; called over the bus no window opens for it, the caller does not wait for the user, and it stays in the
+watch, where Enter brings it back with a line for a question. Another machine is asked about before the entries go
+there, whoever calls.
+
+Notes are told within `budget` with the detail going first, never the time they span: all notes with their first three
+entries, then with their first entry, then their texts alone, and past that the texts of a sample evenly over their
+time, the oldest and the newest among them, with how many notes there are by day, week or month for all of them. The
+request tells the model which, and not to take a sample for the whole history. Their entries are numbered as the ones of
+a request, the answer names them and they become lines of the watch; entries given beside notes come after theirs.
 
 JSON is lua-cjson of OpenResty, built into TurboJedi: the plugin needs nothing of the distribution.

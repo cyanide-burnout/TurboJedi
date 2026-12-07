@@ -459,7 +459,7 @@ static bool ReadInteger(sd_bus_message* message, const char* type, bool& negativ
 }
 
 // A value of the bus fits a type of an argument: an integer of another type when its value fits, any number for d; a
-// dictionary a{sv} whatever its values are, the method gets them as tables. An integer is read through, read tells it;
+// dictionary a{sv} whatever its values are, the method gets them as tables, and a list of them aa{sv}. An integer is read through, read tells it;
 // the variant of another value is left for the caller to skip
 static bool FitsArgument(sd_bus_message* message, const char* contents, const std::string& type, bool& read)
 {
@@ -468,7 +468,7 @@ static bool FitsArgument(sd_bus_message* message, const char* contents, const st
 
   read = false;
 
-  if ((type == "s") || (type == "b") || (type == "as") || (type == "a{sv}") ||
+  if ((type == "s") || (type == "b") || (type == "as") || (type == "a{sv}") || (type == "aa{sv}") ||
       (strcmp(contents, "d") == 0))
   {
     return (type == contents) || ((type == "d") && (strcmp(contents, "d") == 0));

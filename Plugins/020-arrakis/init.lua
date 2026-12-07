@@ -56,9 +56,10 @@
 --   request.lua             the request of the format of the service and the text of its answer
 --   job.lua                 a job in a watch of its own and the questions about its answer
 --   menu.lua                Actions and the Plugins menu
---   bookmarks.lua           Ask Arrakis about them in a list of bookmarks
+--   tools.lua               the tools of the model: the journal and the methods of other plugins that only read
+--   explain.lua             the method explain: entries, or notes over time, explained, a list of bookmarks for one
 --   prompts/instructions.txt  the instructions built in, {language} the language of the answers
---   prompts/bookmarks.txt     what the model is asked of a list of bookmarks
+--   prompts/notes.txt         what the model is asked of notes when the caller does not tell
 
 local plugin   = ...
 local settings = require(plugin .. '.settings')
@@ -85,5 +86,5 @@ turbojedi.on('menu', 'Explain the errors of the window', menu.errors)
 turbojedi.on('menu', 'Ask...', menu.ask)
 turbojedi.on('menu', 'Status', menu.status)
 
--- An item of a list of bookmarks, Bookmarks.items of the globals the plugins share
-require(plugin .. '.bookmarks')
+-- The method explain, for other plugins, a program on the bus and an agent
+require(plugin .. '.explain')

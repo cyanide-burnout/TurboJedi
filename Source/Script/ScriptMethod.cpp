@@ -51,9 +51,9 @@ static bool ReadMethodArgument(lua_State* state, PluginArgument& argument, std::
 
   if ((argument.type != "s") && (argument.type != "u") && (argument.type != "i") && (argument.type != "t") &&
       (argument.type != "x") && (argument.type != "b") && (argument.type != "d") && (argument.type != "as") &&
-      (argument.type != "a{sv}"))
+      (argument.type != "a{sv}") && (argument.type != "aa{sv}"))
   {
-    error = "argument " + argument.name + " has type s, u, i, t, x, b, d, as or a{sv}, not '" + argument.type + "'";
+    error = "argument " + argument.name + " has type s, u, i, t, x, b, d, as, a{sv} or aa{sv}, not '" + argument.type + "'";
     return false;
   }
 
@@ -397,7 +397,7 @@ int GetMethods(lua_State* state)
 
 // A value of Lua at the index that fits a type of an argument as a value of the bus would, pushed as the method gets
 // it: a number without a fraction for an integer when it fits, any number for d, a list of texts for as, any table for
-// a{sv}. False and nothing pushed for one that does not fit
+// a{sv}, a list of tables for aa{sv}. False and nothing pushed for one that does not fit
 static bool PushArgument(lua_State* state, int index, const std::string& type)
 {
   int kind;
@@ -416,14 +416,15 @@ static bool PushArgument(lua_State* state, int index, const std::string& type)
     return true;
   }
 
-  if (type == "as")
+  if ((type == "as") ||
+      (type == "aa{sv}"))
   {
     if (kind != LUA_TTABLE)
     {
       return false;
     }
 
-    // Texts at the keys from 1 to its length, nothing else
+    // Texts, or tables, at the keys from 1 to its length, nothing else
     count = lua_rawlen(state, index);
 
     for (lua_pushnil(state); lua_next(state, index) != 0; lua_pop(state, 1))
@@ -431,7 +432,7 @@ static bool PushArgument(lua_State* state, int index, const std::string& type)
       if ((!lua_isinteger(state, -2)) ||
           (lua_tointeger(state, -2) < 1) ||
           (lua_tointeger(state, -2) > count) ||
-          (lua_type(state, -1) != LUA_TSTRING))
+          (lua_type(state, -1) != ((type == "as") ? LUA_TSTRING : LUA_TTABLE)))
       {
         lua_pop(state, 2);
         return false;

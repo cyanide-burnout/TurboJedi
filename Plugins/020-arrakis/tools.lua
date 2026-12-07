@@ -259,15 +259,16 @@ end
 -- the effect is the promise of the plugin, as for the server of MCP
 
 local TYPES = {
-  s         = { type = 'string' },
-  b         = { type = 'boolean' },
-  d         = { type = 'number' },
-  i         = { type = 'integer' },
-  x         = { type = 'integer' },
-  u         = { type = 'integer', minimum = 0 },
-  t         = { type = 'integer', minimum = 0 },
-  as        = { type = 'array', items = { type = 'string' } },
-  ['a{sv}'] = { type = 'object' },
+  s          = { type = 'string' },
+  b          = { type = 'boolean' },
+  d          = { type = 'number' },
+  i          = { type = 'integer' },
+  x          = { type = 'integer' },
+  u          = { type = 'integer', minimum = 0 },
+  t          = { type = 'integer', minimum = 0 },
+  as         = { type = 'array', items = { type = 'string' } },
+  ['a{sv}']  = { type = 'object' },
+  ['aa{sv}'] = { type = 'array', items = { type = 'object' } },
 }
 
 local MICROSECONDS = 1000000
@@ -335,9 +336,16 @@ local function told(value)
   return list
 end
 
--- An entry of an answer, a record of cursor and fields, the fields of the journal as JSON or as a table: the entry as
--- the request has its ones, nil for another record
+-- An entry of an answer, a record of cursor and fields, the fields of the journal as JSON or as a table, or an entry
+-- whole with its __CURSOR, as query() and the bus give it: the entry as the request has its ones, nil for another record
 local function entry(record)
+  if type(record.__CURSOR) == 'string' then
+    local item = { }
+    for name, value in pairs(record) do item[name] = told(value) end
+    item.__REALTIME_TIMESTAMP = math.tointeger(tonumber(item.__REALTIME_TIMESTAMP or ''))
+    return item
+  end
+
   if (type(record.cursor) ~= 'string') or ((type(record.fields) ~= 'string') and (type(record.fields) ~= 'table')) then return nil end
 
   local fields = record.fields
@@ -355,6 +363,8 @@ local function entry(record)
   item.__REALTIME_TIMESTAMP = math.tointeger(record.time) or math.tointeger(tonumber(item.__REALTIME_TIMESTAMP or ''))
   return item
 end
+
+M.entry = entry
 
 -- An answer as the model gets it: the types of the bus taken off, an entry a line of the job, a time also as text.
 -- entries are kept as { item } until they are numbered, so that the ones left out for the budget get no number

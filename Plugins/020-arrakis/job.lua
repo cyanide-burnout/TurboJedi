@@ -27,13 +27,15 @@ end
 
 local converse, look
 
--- A failure in the watch and on the screen; the window has told it, so the line comes read. A question that has no
--- answer is not a part of the conversation, nor are the calls of tools made for it
+-- A failure in the watch and on the screen, of a quiet job in the watch alone; the window has told it, so the line
+-- comes read. A question that has no answer is not a part of the conversation, nor are the calls of tools made for it.
+-- nil and the text
 local function failed(job, text, mark)
   while #job.messages > mark do table.remove(job.messages) end
   job.watch:status(job.last and 'done, the last question failed' or 'failed')
   job.watch:add(text, nil, { quiet = true })
-  turbojedi.message(text, 'Arrakis')
+  if not job.quiet then turbojedi.message(text, 'Arrakis') end
+  return nil, text
 end
 
 -- The answer to the conversation so far, each request waited for in a dialog with the seconds and Cancel. Before it the
@@ -66,23 +68,22 @@ local function ask(job)
   end
 end
 
--- The answer has come: its text in the watch and on the screen, the entries it names as lines that go to them, the
--- windows it suggests kept for its dialog. The window shows it, so the lines come read and the watch does not call
--- for attention. asked is the line of the question that gets the index of its answer
+-- The answer has come: its text in the watch and on the screen, of a quiet job in the watch alone, the entries it names
+-- as lines that go to them, the windows it suggests kept for its dialog. The window shows it, so the lines come read
+-- and the watch does not call for attention. asked is the line of the question that gets the index of its answer.
+-- The text, the windows it suggests left out; nil and why for a failure
 local function done(code, body, more, job, mark, asked)
   local engine = job.settings
   local host   = engine.host
 
   if not code then
-    failed(job, ('No answer from %s: %s, %s'):format(host, tostring(body), tostring(more)), mark)
-    return
+    return failed(job, ('No answer from %s: %s, %s'):format(host, tostring(body), tostring(more)), mark)
   end
 
   local text, failure, cut = answer(engine, code, body)
 
   if not text then
-    failed(job, ('%s has answered %s'):format(host, failure), mark)
-    return
+    return failed(job, ('%s has answered %s'):format(host, failure), mark)
   end
 
   -- The record is of single requests, the way a model of one's own is taught: the first one and its answer
@@ -112,7 +113,8 @@ local function done(code, body, more, job, mark, asked)
   job.watch:status('done')
   job.watch:add(shown(job, index), nil, { quiet = true, action = function() converse(job, index) end })
 
-  converse(job)
+  if not job.quiet then converse(job) end
+  return cleaned
 end
 
 -- A question in the conversation of the job, label its line in the watch: it goes with the whole conversation, the
@@ -120,6 +122,9 @@ end
 local function put(job, content, label)
   local engine = job.settings
   local mark   = #job.messages
+
+  -- The user asks, the answer comes on the screen whoever has made the job
+  job.quiet = nil
 
   job.messages[mark + 1] = { role = 'user', content = content .. '\n\nAnswer in ' .. settings.language(engine) .. '.' }
 
@@ -182,13 +187,23 @@ look = function(job, window)
   end
 end
 
--- A request of a job waits for its answer in a window with the seconds so far and Cancel, the windows go on meanwhile
+-- A request of a job waits for its answer in a window with the seconds so far and Cancel, the windows go on meanwhile.
+-- quiet of extra leaves the answer and a failure to the watch, no window opens for them: for a caller on the bus, which
+-- gets the answer and would wait for the user otherwise. The text of the answer and the number of the watch; nil and
+-- why when there is none
 function M.analyze(items, what, focus, extra)
+  local quiet  = extra and extra.quiet
   local engine = settings.chosen()
-  if (not engine) or (not settings.trust(engine)) then return end
+  if not engine then return nil, 'no model has been chosen' end
+  if not settings.trust(engine) then return nil, ('the user has not let the entries go to %s'):format(engine.host) end
 
   local ready, reason = oauth.ready(engine)
-  if not ready then return turbojedi.message(('No request to %s: %s'):format(engine.host, tostring(reason)), 'Arrakis') end
+
+  if not ready then
+    local text = ('No request to %s: %s'):format(engine.host, tostring(reason))
+    if not quiet then turbojedi.message(text, 'Arrakis') end
+    return nil, text
+  end
 
   number = number + 1
 
@@ -200,16 +215,17 @@ function M.analyze(items, what, focus, extra)
   local system, user = request.request(engine, items, focus, extra)
   local job = { number = number, title = title, items = items, watch = watch, system = system, user = user,
                 settings = engine, messages = { { role = 'user', content = user } }, named = { }, shown = { }, cut = { },
-                windows = { } }
+                windows = { }, quiet = quiet }
 
   local code, body, more = ask(job)
 
   if (not code) and (body == 'cancel') then
     watch:status('cancelled')
-    return
+    return nil, 'the user has cancelled the request', watch.id
   end
 
-  done(code, body, more, job, 0)
+  local text, failure = done(code, body, more, job, 0)
+  return text, failure, watch.id
 end
 
 return M

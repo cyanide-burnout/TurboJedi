@@ -147,10 +147,11 @@ offered, whatever the agent asks: `invoke` asks TurboJedi again before every cal
 plugin promises; TurboJedi does not check its code, which runs with your rights as the plugin does anyway.
 
 `invoke` runs the method as an action of a window: its queries read the journal of that window, a watch it sets follows
-it. Without `window_id`, the window you have in front, or the journal of the machine when no window of the journal is
-in front. The values are checked by the schema of the method, by the server and again by TurboJedi. An argument of
-`a{sv}` is an object in the schema: its strings, numbers, `true`/`false`, lists and objects go to the method as they
-are, `null` has no value on D-Bus and is refused; the same for every value of a method that has not told its arguments.
+it. Without `window_id`, the window you have in front, or the journal of the machine when no window of the journal is in
+front. The values are checked by the schema of the method, by the server and again by TurboJedi. An argument of `a{sv}`
+is an object in the schema: its strings, numbers, `true`/`false`, lists and objects go to the method as they are, `null`
+has no value on D-Bus and is refused; `aa{sv}` is a list of such objects; the same for every value of a method that has
+not told its arguments.
 
 The plugins of BrandMeister and TetraPack offer:
 
@@ -166,6 +167,11 @@ The bookmarks of the package offer an agent what earlier investigations have fou
 `topics`, `bookmarks` by topic, words and time, and `bookmark` whole, with the copies of its entries after the journal has
 rotated. They are read, never written by an agent. Ask "look at this error and check my bookmarks: has it happened
 before, and what did I find then?".
+
+Arrakis, see [ARRAKIS.md](ARRAKIS.md#explain), offers `explain` of the effect `screen`: the agent hands its model entries
+it has found, or notes over time with their entries, and gets the answer back, which stays in a watch on your screen
+as well, with a line for your questions. The request waits there with Cancel, and you are asked before entries go to
+another machine. A model that thinks long may take more than the 30 seconds of a call: the answer is in the watch then.
 
 The example of Asterisk, `/usr/share/turbojedi/examples/100-asterisk.lua`, offers the same for calls: `calls` of a
 number, made or taken, `call`, its channels and the steps of its dialplan, and `watch` of a call. Whether a call still

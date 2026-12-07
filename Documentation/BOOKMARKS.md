@@ -46,11 +46,12 @@ A list of bookmarks, the newest first, up to 500, has two items on top, and afte
 - **Mark them in the window**: their entries marked in the window you are in, its history brought in down to the oldest,
   the window at it. Ctrl-D then shows them alone, the marked lines without the ones between them; Ctrl-D again shows all.
   An entry the journal of the window does not have, rotated or of another machine, is told: Show has its copy.
-- **Ask Arrakis about them**, when Arrakis is set up, see [ARRAKIS.md](ARRAKIS.md): the bookmarks with their times,
-  topics and comments, and the first three copies of their entries, rotated ones included, go to the model, which
-  tells what they have in common, whether what they have found comes back and when, and what to look at next. A large
-  list loses detail before time: the entries go before the comments, and past that a sample of the comments evenly
-  over the whole time of the list, with how many there are by day, week or month.
+- **Ask Arrakis about them**, when Arrakis is set up, see [ARRAKIS.md](ARRAKIS.md), an item of every plugin that offers
+  the method `explain`, see Items of other plugins below: the bookmarks with their times, topics and comments, and the
+  first three copies of their entries, rotated ones included, go to the model, which tells what they have in common,
+  whether what they have found comes back and when, and what to look at next. A large list loses detail before time: the
+  entries go before the comments, and past that a sample of the comments evenly over the whole time of the list, with
+  how many there are by day, week or month.
 
 A bookmark chosen gives a popup menu of Mark in the window, Show, Comment, Topic, Copy and Remove bookmark.
 
@@ -60,27 +61,14 @@ has happened before and what has been found then.
 
 ### Items of other plugins
 
-The plugins share the globals of Lua, and `Bookmarks.items` is a list a plugin adds an item of a list of bookmarks to,
-`{ title = ..., action = func }`. Chosen, it calls `func(bookmarks, what)` as an action: the bookmarks of the list,
-the oldest first, each `{ id, created, topic, comment, count, left_out, entries }`, `created` in microseconds, `count`
-the copies it keeps; `entries(limit, most)` reads the first `limit` of them from the base, all without it, as
-`query()` gives entries, every field as text. A copy past `most` bytes is never decoded: it gives its message cut to
-`most` characters, its time and cursor alone, not even its host, so that a list of hundreds of bookmarks of 1 MiB each
-is not read whole for a few entries of each.
-`what` names the list, `3 bookmarks all`. Whichever plugin loads first makes the table, so the order of the plugins
-does not matter:
-
-```lua
-Bookmarks = Bookmarks or { }
-Bookmarks.items = Bookmarks.items or { }
-table.insert(Bookmarks.items, { title = 'Copy their messages', action = function(bookmarks)
-  local lines = { }
-  for _, bookmark in ipairs(bookmarks) do
-    for _, entry in ipairs(bookmark.entries()) do lines[#lines + 1] = entry.MESSAGE end
-  end
-  turbojedi.copy(table.concat(lines, '\n'))
-end })
-```
+A plugin that offers the method `explain` by `on('invoke')`, see [LUA.md](LUA.md#methods-for-the-bus), gets an item of
+a list of bookmarks, `Ask Arrakis about them` of Arrakis, `Ask <plugin> about them` of another. Chosen, it calls
+`invoke(plugin, 'explain', values)` with the bookmarks of the list as `notes`, the oldest first: `time` the time made in
+microseconds, `text` the topic and the comment, `entries` the first three copies of its entries as `query()` gives
+entries, every field as text, and `count` how many it has kept. A copy past 16 KiB gives its message cut, its time and
+cursor alone, so that a list of hundreds of bookmarks of 1 MiB each is not read whole. `question` asks what they have in
+common, `prompts/explain.txt` of Bookmarks, and `what` names the list, `3 bookmarks all`. The method decides how much
+of them it tells; see the one of Arrakis in [ARRAKIS.md](ARRAKIS.md#explain).
 
 ## For an agent
 

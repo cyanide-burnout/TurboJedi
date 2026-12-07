@@ -294,7 +294,7 @@ A method of `ListMethods()`, of the plugins in the order of their names:
 | `description` | s | what it does and gives back, as the plugin tells it; empty when it tells nothing |
 | `effect` | s | `none`, it only reads; `screen`, it changes what the user sees, windows, marks, watches; `system`, it changes the machine or a service, and so is every method that has not told its effect |
 | `declared` | b | it has told its arguments and its values are checked by them; any values go to it otherwise |
-| `arguments` | aa{sv} | `name` s, `type` s (`s`, `u`, `i`, `t`, `x`, `b`, `d`, `as`, `a{sv}`), `description` s, `required` b |
+| `arguments` | aa{sv} | `name` s, `type` s (`s`, `u`, `i`, `t`, `x`, `b`, `d`, `as`, `a{sv}`, `aa{sv}`), `description` s, `required` b |
 
 A caller limited by the files of allow sees only the methods its `Invoke:` permissions give, and needs `ListMethods`
 there to ask. The effect is what the plugin promises: a caller decides by it what to call, the server of MCP offers an

@@ -192,31 +192,36 @@ function M.act(id)
 end
 
 -- A list of bookmarks, Show and Mark of all of them first
--- Other plugins add items to a list of bookmarks, they share the globals of Lua: an item of Bookmarks.items,
--- { title = ..., action = func }, calls func(bookmarks, what) with the bookmarks of the list, the oldest first, each
--- { id, created, topic, comment, count, left_out, entries }, and what names the list. entries(limit, most) reads the
--- first limit entries of the bookmark from the base, all of them without it, as query() gives them with every field as
--- text; a copy past most bytes gives its message cut to most characters, its time and cursor alone: a list of
--- hundreds of bookmarks of 1 MiB each is not read whole for an item that takes a few entries of each. Arrakis adds Ask
--- Arrakis about them. Made by whichever plugin comes first, read as a list opens
-Bookmarks       = Bookmarks       or { }
-Bookmarks.items = Bookmarks.items or { }
+-- The methods explain of other plugins, see ARRAKIS.md, are items of a list of bookmarks: Ask Arrakis about them, the
+-- bookmarks of the list given as notes, the oldest first, each with its topic and comment, its first entries and how
+-- many it has kept, with the question of prompts/explain.txt. The method decides how much of them it tells
+local SHARE = 3      -- Entries of a bookmark given, its first ones
+local LIGHT = 16384  -- Bytes of a copy given whole, a larger one gives its message alone, a list of hundreds of bookmarks
+                     -- of 1 MiB each is not read whole
 
-local function collect(rows)
-  local bookmarks = { }
+local QUESTION = assert(turbojedi.resource('prompts/explain.txt')):gsub('%s+$', '')
+
+local function notes(rows)
+  local list = { }
 
   for number = #rows, 1, -1 do
     local row = rows[number]
-
-    local function entries(limit, most)
-      return store.entries(row.id, math.max(0, math.tointeger(limit) or row.count), most)
-    end
-
-    bookmarks[#bookmarks + 1] = { id = row.id, created = row.created, topic = row.topic_name, comment = row.comment,
-                                  count = row.count, left_out = row.left_out, entries = entries }
+    list[#list + 1] = { time = row.created, text = (row.topic_name and ('topic %s: '):format(row.topic_name) or '') .. (row.comment or '(no comment)'),
+                        entries = store.entries(row.id, SHARE, LIGHT), count = row.count + row.left_out }
   end
 
-  return bookmarks
+  return list
+end
+
+-- The plugins that explain, by the names of their methods
+local function explainers()
+  local list = { }
+
+  for _, method in ipairs(turbojedi.methods()) do
+    if method.method == 'explain' then list[#list + 1] = method.plugin end
+  end
+
+  return list
 end
 
 function M.list(scope)
@@ -226,14 +231,11 @@ function M.list(scope)
     return turbojedi.message('No bookmarks ' .. label(scope), 'Bookmarks')
   end
 
-  -- The items of the other plugins after the two of its own
-  local names, others = { 'Show them in a watch', 'Mark them in the window' }, { }
+  -- The plugins that explain after the two items of its own
+  local names, others = { 'Show them in a watch', 'Mark them in the window' }, explainers()
 
-  for _, item in ipairs(Bookmarks.items) do
-    if (type(item) == 'table') and (type(item.title) == 'string') and (type(item.action) == 'function') then
-      others[#others + 1] = item
-      names[#names + 1]   = item.title
-    end
+  for _, name in ipairs(others) do
+    names[#names + 1] = ('Ask %s about them'):format((name:gsub('^%l', string.upper)))
   end
 
   local top = #names
@@ -252,7 +254,9 @@ function M.list(scope)
     for _, row in ipairs(rows) do ids[#ids + 1] = row.id end
     mark(ids)
   elseif choice and (choice <= top) then
-    others[choice - 2].action(collect(rows), ('%d bookmarks %s'):format(#rows, label(scope)))
+    local answer, failure = turbojedi.invoke(others[choice - 2], 'explain',
+                                             { notes = notes(rows), question = QUESTION, what = ('%d bookmarks %s'):format(#rows, label(scope)) })
+    if not answer then turbojedi.message(tostring(failure):match('^[^\n]*'), 'Bookmarks') end
   elseif choice then
     M.act(rows[choice - top].id)
   end
