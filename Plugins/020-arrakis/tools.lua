@@ -14,14 +14,16 @@ local line = request.line
 
 local M = { }
 
--- Other plugins give the model tools of their own, they share the globals of Lua: an item of Arrakis.tools,
--- { name, description, parameters, reads, run = func }, offered after the ones of the journal while the engine has
--- tools. func(arguments, context) gives the text of the result, an error as 'error: ...', one it raises told so as
--- well: context.budget is the characters it keeps within, context.line(entry) the line of an entry as the request has
--- it, context.number(entry) its number in the job, a new one after the ones the job has, so that the answer names it
--- and it becomes a line of the watch. reads tells what it reads, the bookmarks for one, in the status of the watch and
--- in Status of arrakis. Bookmarks adds bookmark_topics, find_bookmarks and read_bookmark. Made by whichever plugin
--- comes first, read at every request
+-- Other plugins give the model tools of their own, they share the globals of Lua: an item of Arrakis.tools, { name,
+-- description, parameters, reads, effect, run = func }, offered after the ones of the journal while the engine has
+-- tools, and only when its effect is 'none', it only reads: the model reads the journal, which anyone on the machine
+-- writes to, so that a text there would call a tool that changes something. effect is a promise of the plugin as of a
+-- method of on('invoke'), 'screen' and 'system' as well, 'system' when not told. func(arguments, context) gives the
+-- text of the result, an error as 'error: ...', one it raises told so as well: context.budget is the characters it
+-- keeps within, context.line(entry) the line of an entry as the request has it, context.number(entry) its number in the
+-- job, a new one after the ones the job has, so that the answer names it and it becomes a line of the watch. reads
+-- tells what it reads, the bookmarks for one, in the status of the watch and in Status of arrakis. Bookmarks adds
+-- bookmark_topics, find_bookmarks and read_bookmark. Made by whichever plugin comes first, read at every request
 Arrakis       = Arrakis       or { }
 Arrakis.tools = Arrakis.tools or { }
 
@@ -267,7 +269,7 @@ local function what(tool)
   return (type(tool.reads) == 'string') and tool.reads or ('the ' .. tool.name)
 end
 
--- The tools of other plugins, the ones of the journal taking their names
+-- The tools of other plugins that only read, the ones of the journal taking their names
 local function others()
   local list, taken = { }, { }
 
@@ -275,7 +277,8 @@ local function others()
 
   for _, tool in ipairs(Arrakis.tools) do
     if (type(tool) == 'table') and (type(tool.name) == 'string') and (not taken[tool.name]) and
-       (type(tool.description) == 'string') and (type(tool.parameters) == 'table') and (type(tool.run) == 'function') then
+       (type(tool.description) == 'string') and (type(tool.parameters) == 'table') and (type(tool.run) == 'function') and
+       (tool.effect == 'none') then
       taken[tool.name] = true
       list[#list + 1]  = tool
     end

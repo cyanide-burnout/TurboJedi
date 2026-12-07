@@ -177,6 +177,7 @@ M.TOOLS = {
                   'the last one has been made',
     parameters  = { type = 'object', properties = { } },
     reads       = READS,
+    effect      = 'none',
     run         = topics,
   },
   {
@@ -195,6 +196,7 @@ M.TOOLS = {
       offset    = { type = 'integer', description = 'Bookmarks skipped first, the newest ones' },
     } },
     reads       = READS,
+    effect      = 'none',
     run         = find,
   },
   {
@@ -207,6 +209,7 @@ M.TOOLS = {
       offset = { type = 'integer', description = 'Entries skipped first, the oldest ones' },
     } },
     reads       = READS,
+    effect      = 'none',
     run         = read,
   },
 }

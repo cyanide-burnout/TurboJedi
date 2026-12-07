@@ -327,20 +327,20 @@ but they could ask your Mac too.
 ## Tools of other plugins
 
 The plugins share the globals of Lua, and `Arrakis.tools` is a list a plugin adds a tool of the model to, `{ name,
-description, parameters, reads, run = func }`: `parameters` an object of JSON Schema, `reads` what it reads in a few
-words, `the bookmarks` for one, for the status of the watch and Status of arrakis. The model is offered it after
-`read_journal` and `field_values` while the engine has `tools`; a name they have is not taken. A call runs
-`func(arguments, context)` and gives the text of the result, an error as `error: ...`, and one it raises goes to the
-model the same way: `context.budget` is the characters to keep within, `context.line(entry)` the line of an entry as
-the request has it, and `context.number(entry)` its number in the job, a new one after the ones it has, so that the
-answer names it and it becomes a line of the watch. Whichever plugin loads first makes the table; Bookmarks adds its
-three this way:
+description, parameters, reads, effect, run = func }`: `parameters` an object of JSON Schema, `reads` what it reads in a
+few words, `the bookmarks` for one, for the status of the watch and Status of arrakis. The model is offered it after
+`read_journal` and `field_values` while the engine has `tools`, when its `effect` is `'none'`; a name they have is not
+taken. A call runs `func(arguments, context)` and gives the text of the result, an error as `error: ...`, and one it
+raises goes to the model the same way: `context.budget` is the characters to keep within, `context.line(entry)` the line
+of an entry as the request has it, and `context.number(entry)` its number in the job, a new one after the ones it has,
+so that the answer names it and it becomes a line of the watch. Whichever plugin loads first makes the table; Bookmarks
+adds its three this way:
 
 ```lua
 Arrakis = Arrakis or { }
 Arrakis.tools = Arrakis.tools or { }
 table.insert(Arrakis.tools, { name = 'uptime', description = 'How long this server has been up', reads = 'the uptime',
-  parameters = { type = 'object', properties = { } },
+  effect = 'none', parameters = { type = 'object', properties = { } },
   run = function(arguments, context)
     local file = io.open('/proc/uptime')
     if not file then return 'error: /proc/uptime cannot be read' end
@@ -349,5 +349,11 @@ table.insert(Arrakis.tools, { name = 'uptime', description = 'How long this serv
     return ('up %d hours'):format(seconds // 3600)
   end })
 ```
+
+Only a tool that only reads is offered. The model reads the journal, and anyone on the machine writes to it: a text
+there could ask it to call a tool that restarts a service or changes a window, and the model could take it for a
+request of the user. `effect` has the values of a method of `on('invoke')`, see [LUA.md](LUA.md#methods-for-the-bus),
+and is a promise of the plugin as well, not a sandbox: `'screen'`, `'system'` and a tool that has not told it are not
+offered. A plugin that changes the machine leaves it to the user, an action of its menu for one.
 
 JSON is lua-cjson of OpenResty, built into TurboJedi: the plugin needs nothing of the distribution.
