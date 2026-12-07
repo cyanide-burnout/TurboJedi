@@ -14,6 +14,17 @@ local line = request.line
 
 local M = { }
 
+-- Other plugins give the model tools of their own, they share the globals of Lua: an item of Arrakis.tools,
+-- { name, description, parameters, reads, run = func }, offered after the ones of the journal while the engine has
+-- tools. func(arguments, context) gives the text of the result, an error as 'error: ...', one it raises told so as
+-- well: context.budget is the characters it keeps within, context.line(entry) the line of an entry as the request has
+-- it, context.number(entry) its number in the job, a new one after the ones the job has, so that the answer names it
+-- and it becomes a line of the watch. reads tells what it reads, the bookmarks for one, in the status of the watch and
+-- in Status of arrakis. Bookmarks adds bookmark_topics, find_bookmarks and read_bookmark. Made by whichever plugin
+-- comes first, read at every request
+Arrakis       = Arrakis       or { }
+Arrakis.tools = Arrakis.tools or { }
+
 M.ROUNDS = 8  -- Turns of calls a model makes for one answer, then it answers with what it has
 
 local LIMIT  = 100  -- Entries one call reads at most
@@ -251,10 +262,70 @@ local function values(job, arguments)
   return table.concat(kept, '\n') .. more
 end
 
+-- What a tool of another plugin reads
+local function what(tool)
+  return (type(tool.reads) == 'string') and tool.reads or ('the ' .. tool.name)
+end
+
+-- The tools of other plugins, the ones of the journal taking their names
+local function others()
+  local list, taken = { }, { }
+
+  for _, tool in ipairs(M.TOOLS) do taken[tool.name] = true end
+
+  for _, tool in ipairs(Arrakis.tools) do
+    if (type(tool) == 'table') and (type(tool.name) == 'string') and (not taken[tool.name]) and
+       (type(tool.description) == 'string') and (type(tool.parameters) == 'table') and (type(tool.run) == 'function') then
+      taken[tool.name] = true
+      list[#list + 1]  = tool
+    end
+  end
+
+  return list
+end
+
+-- The tools the model is offered: the ones of the journal, then the ones of other plugins
+function M.offered()
+  local list = { }
+  for _, tool in ipairs(M.TOOLS) do list[#list + 1] = tool end
+  for _, tool in ipairs(others()) do list[#list + 1] = tool end
+  return list
+end
+
+-- What a call reads, for the status of the watch
+function M.reads(call)
+  for _, tool in ipairs(others()) do
+    if tool.name == call.name then return what(tool) end
+  end
+  return 'the journal'
+end
+
+-- What the model reads, for Status of arrakis: the journal and what the tools of other plugins read
+function M.read_by()
+  local list, seen = { 'the journal' }, { ['the journal'] = true }
+
+  for _, tool in ipairs(others()) do
+    local reads = what(tool)
+    if not seen[reads] then seen[reads], list[#list + 1] = true, reads end
+  end
+
+  return (#list == 1) and list[1] or (table.concat(list, ', ', 1, #list - 1) .. ' and ' .. list[#list])
+end
+
 -- The text of the result of a call of a tool, an error of it told the model as one; nil when the user has cancelled
 function M.run(job, call)
   if call.name == 'read_journal' then return M.read(job, call.arguments) end
   if call.name == 'field_values' then return values(job, call.arguments) end
+
+  for _, tool in ipairs(others()) do
+    if tool.name == call.name then
+      local context = { budget = job.settings.budget, line = line, number = function(item) return number(job, item) end }
+      local done, text = pcall(tool.run, (type(call.arguments) == 'table') and call.arguments or { }, context)
+      if not done then return 'error: ' .. tostring(text) end
+      return (type(text) == 'string') and text or 'error: the tool has given nothing'
+    end
+  end
+
   return 'error: there is no tool ' .. tostring(call.name)
 end
 

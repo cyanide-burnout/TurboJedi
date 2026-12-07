@@ -33,12 +33,16 @@ its own, the model remembers nothing of the others.
 
 Before it answers, the model may read more of the journal of the window by itself: `read_journal` gives it the entries
 of a filter of its own, a unit, a program, other fields, a level, a text, a time, or the ones around an entry it has
-been given; `field_values` the values of a field, as `journalctl -F` tells them, the units or the boots. It reads
-nothing else and changes nothing. The entries it reads go on with the numbers of the request, so an answer names them
-the same way and they become lines of the watch as well; `budget` bounds each reading as it bounds the request. A
-model makes 8 turns of calls at most for one answer, then answers with what it has; the status of the watch tells
-while it reads, and Cancel of the reading cancels the request. The calls and what they have read stay in the
-conversation, the questions about the answer go with them.
+been given; `field_values` the values of a field, as `journalctl -F` tells them, the units or the boots. With
+Bookmarks, see [BOOKMARKS.md](BOOKMARKS.md), it reads the bookmarks as well, whether what it sees has happened before
+and what has been found then: `bookmark_topics` the topics, `find_bookmarks` the bookmarks of a topic, of words in
+their comments and entries, of a time, the newest first with their comments, and `read_bookmark` one with the copies
+of its entries, rotated ones included. It reads nothing else and changes nothing. The entries it reads go on with the
+numbers of the request, so an answer names them the same way and they become lines of the watch as well; the line of
+an entry the journal has rotated away finds nothing in it, its copy stays in the bookmark. `budget` bounds each
+reading as it bounds the request. A model makes 8 turns of calls at most for one answer, then answers with what it
+has; the status of the watch tells while it reads, and Cancel of the reading cancels the request. The calls and what
+they have read stay in the conversation, the questions about the answer go with them.
 
 At the end of an answer the model may suggest up to three windows to look further in, the errors of a unit this hour
 for one: a list under the answer, Windows to open or ask about, between the text and the line for a question, Alt-W
@@ -319,5 +323,31 @@ model = system
 
 The forwarded port is open to every user of the server while you are logged in: they cannot read anything through it,
 but they could ask your Mac too.
+
+## Tools of other plugins
+
+The plugins share the globals of Lua, and `Arrakis.tools` is a list a plugin adds a tool of the model to, `{ name,
+description, parameters, reads, run = func }`: `parameters` an object of JSON Schema, `reads` what it reads in a few
+words, `the bookmarks` for one, for the status of the watch and Status of arrakis. The model is offered it after
+`read_journal` and `field_values` while the engine has `tools`; a name they have is not taken. A call runs
+`func(arguments, context)` and gives the text of the result, an error as `error: ...`, and one it raises goes to the
+model the same way: `context.budget` is the characters to keep within, `context.line(entry)` the line of an entry as
+the request has it, and `context.number(entry)` its number in the job, a new one after the ones it has, so that the
+answer names it and it becomes a line of the watch. Whichever plugin loads first makes the table; Bookmarks adds its
+three this way:
+
+```lua
+Arrakis = Arrakis or { }
+Arrakis.tools = Arrakis.tools or { }
+table.insert(Arrakis.tools, { name = 'uptime', description = 'How long this server has been up', reads = 'the uptime',
+  parameters = { type = 'object', properties = { } },
+  run = function(arguments, context)
+    local file = io.open('/proc/uptime')
+    if not file then return 'error: /proc/uptime cannot be read' end
+    local seconds = file:read('n')
+    file:close()
+    return ('up %d hours'):format(seconds // 3600)
+  end })
+```
 
 JSON is lua-cjson of OpenResty, built into TurboJedi: the plugin needs nothing of the distribution.

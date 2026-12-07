@@ -177,7 +177,38 @@ function M.describe(id)
   return table.concat(lines, '\n'), row
 end
 
--- What a scope of bookmarks is: all, without a topic, a topic, the ones a text finds; the newest first, LIST by default
+-- The entries of a bookmark, the oldest first, as query() gives them with every field as text: limit of them after
+-- offset, all without it. A copy past most bytes is not decoded: its message cut to most characters by SQLite, its time
+-- and cursor, the rest of its fields left in the base. Not even its host: the one of the bookmark is of its first
+-- entry, and an entry of another machine would be told of the wrong one
+function M.entries(id, limit, most, offset)
+  local list  = { }
+  local count = math.tointeger(limit) or -1
+  local skip  = math.max(0, math.tointeger(offset) or 0)
+  local size  = math.tointeger(most)
+
+  local rows = size and query(('SELECT cursor, time, substr(message, 1, %d) AS message, CASE WHEN length(CAST(fields AS BLOB)) <= %d '
+                               .. 'THEN fields END AS fields FROM entries WHERE bookmark = ? ORDER BY time, id LIMIT %d OFFSET %d'):format(size, size, count, skip), id)
+                    or query(('SELECT cursor, time, fields FROM entries WHERE bookmark = ? ORDER BY time, id LIMIT %d OFFSET %d'):format(count, skip), id)
+
+  for _, entry in ipairs(rows) do
+    local item = { }
+
+    if entry.fields then
+      for name, value in pairs(cjson.decode(entry.fields)) do item[name] = told(value) end
+    else
+      item.MESSAGE = entry.message
+    end
+
+    item.__REALTIME_TIMESTAMP, item.__CURSOR = entry.time, entry.cursor
+    list[#list + 1] = item
+  end
+
+  return list
+end
+
+-- What a scope of bookmarks is: all, without a topic or of a topic, the ones a text finds among them; the newest first,
+-- LIST by default
 function M.pick(scope, limit, offset)
   local where, values = '1 = 1', { }
 
@@ -185,9 +216,12 @@ function M.pick(scope, limit, offset)
     where, values = 'b.topic = (SELECT id FROM topics WHERE name = ?)', { scope.topic }
   elseif scope.none then
     where = 'b.topic IS NULL'
-  elseif scope.text then
+  end
+
+  if scope.text then
     -- A phrase of FTS5, its quotes doubled
-    where, values = 'b.id IN (SELECT rowid FROM texts WHERE texts MATCH ?)', { '"' .. scope.text:gsub('"', '""') .. '"' }
+    where = where .. ' AND b.id IN (SELECT rowid FROM texts WHERE texts MATCH ?)'
+    values[#values + 1] = '"' .. scope.text:gsub('"', '""') .. '"'
   end
 
   if scope.since then where = where .. (' AND b.created >= %d'):format(scope.since) end

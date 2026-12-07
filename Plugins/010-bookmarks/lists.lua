@@ -6,13 +6,10 @@
 -- from it, the watch of Show, the entries marked in the window, and the dialogs the menus share
 
 local plugin = (...):match('^[^.]+')
-local cjson  = require('cjson')
 local base   = require(plugin .. '.base')
-local copies = require(plugin .. '.copies')
 local store  = require(plugin .. '.store')
 
 local query = base.query
-local told  = copies.told
 
 local date = turbojedi.date or os.date
 
@@ -212,31 +209,7 @@ local function collect(rows)
     local row = rows[number]
 
     local function entries(limit, most)
-      local list  = { }
-      local count = math.max(0, math.tointeger(limit) or row.count)
-      local size  = math.tointeger(most)
-
-      -- A copy past most bytes is not decoded: its message cut to most characters by SQLite, its time and cursor, the
-      -- rest of its fields left in the base. Not even its host: the one of the bookmark is of its first entry, and an
-      -- entry of another machine would be told of the wrong one
-      local rows = size and query(('SELECT cursor, time, substr(message, 1, %d) AS message, CASE WHEN length(CAST(fields AS BLOB)) <= %d '
-                                   .. 'THEN fields END AS fields FROM entries WHERE bookmark = ? ORDER BY time, id LIMIT %d'):format(size, size, count), row.id)
-                        or query(('SELECT cursor, time, fields FROM entries WHERE bookmark = ? ORDER BY time, id LIMIT %d'):format(count), row.id)
-
-      for _, entry in ipairs(rows) do
-        local item = { }
-
-        if entry.fields then
-          for name, value in pairs(cjson.decode(entry.fields)) do item[name] = told(value) end
-        else
-          item.MESSAGE = entry.message
-        end
-
-        item.__REALTIME_TIMESTAMP, item.__CURSOR = entry.time, entry.cursor
-        list[#list + 1] = item
-      end
-
-      return list
+      return store.entries(row.id, math.max(0, math.tointeger(limit) or row.count), most)
     end
 
     bookmarks[#bookmarks + 1] = { id = row.id, created = row.created, topic = row.topic_name, comment = row.comment,

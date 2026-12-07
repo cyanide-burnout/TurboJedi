@@ -41,7 +41,7 @@ end
 -- the last time with the tools refused, so that it answers with what it has. nil and cancel when cancelled
 local function ask(job)
   local engine  = job.settings
-  local offered = engine.tools and tools.TOOLS or nil
+  local offered = engine.tools and tools.offered() or nil
   local round   = 0
 
   while true do
@@ -57,7 +57,7 @@ local function ask(job)
 
     local texts = { }
     for index, call in ipairs(calls) do
-      job.watch:status(('reading the journal for %s'):format(engine.host))
+      job.watch:status(('reading %s for %s'):format(tools.reads(call), engine.host))
       texts[index] = tools.run(job, call)
       if not texts[index] then return nil, 'cancel' end
     end

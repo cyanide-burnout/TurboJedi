@@ -54,6 +54,9 @@ A list of bookmarks, the newest first, up to 500, has two items on top, and afte
 
 A bookmark chosen gives a popup menu of Mark in the window, Show, Comment, Topic, Copy and Remove bookmark.
 
+The model of Arrakis reads them by itself as it looks into the journal, `bookmark_topics`, `find_bookmarks` and
+`read_bookmark`, see [ARRAKIS.md](ARRAKIS.md): whether what it sees has happened before and what has been found then.
+
 ### Items of other plugins
 
 The plugins share the globals of Lua, and `Bookmarks.items` is a list a plugin adds an item of a list of bookmarks to,
@@ -85,7 +88,7 @@ Over MCP, see [MCP.md](MCP.md), an agent reads the bookmarks, it never writes th
 | Method | |
 |---|---|
 | `topics` | the topics, how many bookmarks each has, the time of the last; how many have none |
-| `bookmarks` | by `topic`, words in `text`, `since` and `until` in microseconds, `limit` and `offset`: id, time, topic, comment, host, how many entries, the first message; `total` |
+| `bookmarks` | by `topic` and words in `text`, both when given, `since` and `until` in microseconds, `limit` and `offset`: id, time, topic, comment, host, how many entries, the first message; `total` |
 | `bookmark` | one whole by `id`: its comment, topic, and its entries with their cursors and every field as JSON; `limit`, `offset` and `total` of the entries |
 
 ## The base
