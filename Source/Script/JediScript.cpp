@@ -301,6 +301,8 @@ static const luaL_Reg functions[] =
   { "dbus",            Call<CallDBus,        PHASE_WATCH | PHASE_MENU> },
   { "services",        Call<ListServices,    PHASE_WATCH | PHASE_MENU> },
   { "watch",           Call<AddJournalWatch, PHASE_WATCH>  },
+  { "methods",         Call<GetMethods,      PHASE_ANY>    },
+  { "invoke",          Call<InvokeMethod,    PHASE_ANY>    },
   { nullptr,           nullptr                             }
 };
 

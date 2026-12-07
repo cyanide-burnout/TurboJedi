@@ -14,8 +14,7 @@
 --   lists.lua     the lists of bookmarks, Show, Mark, and the dialogs the menus share
 --   menu.lua      the Plugins menu
 --   actions.lua   the Actions menu
---   methods.lua   the methods for an agent
---   arrakis.lua   the tools of the model of Arrakis
+--   methods.lua   the methods for an agent and the model of Arrakis
 
 local plugin = ...
 local loaded, sqlite = pcall(require, 'lsqlite3')
@@ -36,10 +35,9 @@ local lists   = require(plugin .. '.lists')
 local menu    = require(plugin .. '.menu')
 local actions = require(plugin .. '.actions')
 local methods = require(plugin .. '.methods')
-local arrakis = require(plugin .. '.arrakis')
 
--- What the plugin offers: Actions, the Plugins menu, the watches of Show a layout has kept, the methods for an agent,
--- the tools of Arrakis
+-- What the plugin offers: Actions, the Plugins menu, the watches of Show a layout has kept, the methods for an agent
+-- and the model of Arrakis
 
 turbojedi.on('actions', actions.actions)
 turbojedi.on('menu', { 'Bookmarks', 'All...' }, menu.all)
@@ -52,6 +50,5 @@ turbojedi.on('menu', 'Find in bookmarks...', menu.find)
 turbojedi.on('restore', function(context) if base.open() then lists.show(context) end end)
 
 if turbojedi.left then methods.register() end
-arrakis.register()
 
 turbojedi.log('bookmarks in ' .. base.path)

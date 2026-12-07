@@ -33,16 +33,17 @@ its own, the model remembers nothing of the others.
 
 Before it answers, the model may read more of the journal of the window by itself: `read_journal` gives it the entries
 of a filter of its own, a unit, a program, other fields, a level, a text, a time, or the ones around an entry it has
-been given; `field_values` the values of a field, as `journalctl -F` tells them, the units or the boots. With
-Bookmarks, see [BOOKMARKS.md](BOOKMARKS.md), it reads the bookmarks as well, whether what it sees has happened before
-and what has been found then: `bookmark_topics` the topics, `find_bookmarks` the bookmarks of a topic, of words in
-their comments and entries, of a time, the newest first with their comments, and `read_bookmark` one with the copies
-of its entries, rotated ones included. It reads nothing else and changes nothing. The entries it reads go on with the
-numbers of the request, so an answer names them the same way and they become lines of the watch as well; the line of
-an entry the journal has rotated away finds nothing in it, its copy stays in the bookmark. `budget` bounds each
-reading as it bounds the request. A model makes 8 turns of calls at most for one answer, then answers with what it
-has; the status of the watch tells while it reads, and Cancel of the reading cancels the request. The calls and what
-they have read stay in the conversation, the questions about the answer go with them.
+been given; `field_values` the values of a field, as `journalctl -F` tells them, the units or the boots. With the
+methods plugins offer that only read, see [Methods of plugins](#methods-of-plugins), it reads what they give: with
+Bookmarks, see [BOOKMARKS.md](BOOKMARKS.md), the bookmarks, whether what it sees has happened before and what has been
+found then, `bookmarks_topics` the topics, `bookmarks_bookmarks` the bookmarks of a topic, of words in their comments
+and entries, of a time, the newest first with their comments, and `bookmarks_bookmark` one with the copies of its
+entries, rotated ones included. It changes nothing. The entries it reads go on with the numbers of the request, so an
+answer names them the same way and they become lines of the watch as well; the line of an entry the journal has rotated
+away finds nothing in it, its copy stays in the bookmark. `budget` bounds each reading as it bounds the request. A model
+makes 8 turns of calls at most for one answer, then answers with what it has; the status of the watch tells while it
+reads, and Cancel of the reading cancels the request. The calls and what they have read stay in the conversation, the
+questions about the answer go with them.
 
 At the end of an answer the model may suggest up to three windows to look further in, the errors of a unit this hour
 for one: a list under the answer, Windows to open or ask about, between the text and the line for a question, Alt-W
@@ -324,36 +325,39 @@ model = system
 The forwarded port is open to every user of the server while you are logged in: they cannot read anything through it,
 but they could ask your Mac too.
 
-## Tools of other plugins
+## Methods of plugins
 
-The plugins share the globals of Lua, and `Arrakis.tools` is a list a plugin adds a tool of the model to, `{ name,
-description, parameters, reads, effect, run = func }`: `parameters` an object of JSON Schema, `reads` what it reads in a
-few words, `the bookmarks` for one, for the status of the watch and Status of arrakis. The model is offered it after
-`read_journal` and `field_values` while the engine has `tools`, when its `effect` is `'none'`; a name they have is not
-taken. A call runs `func(arguments, context)` and gives the text of the result, an error as `error: ...`, and one it
-raises goes to the model the same way: `context.budget` is the characters to keep within, `context.line(entry)` the line
-of an entry as the request has it, and `context.number(entry)` its number in the job, a new one after the ones it has,
-so that the answer names it and it becomes a line of the watch. Whichever plugin loads first makes the table; Bookmarks
-adds its three this way:
+A plugin offers methods by `on('invoke')`, see [LUA.md](LUA.md#methods-for-the-bus), and the model gets the ones that
+tell what they do and only read, `effect = 'none'`, as its tools after `read_journal` and `field_values`, while the
+engine has `tools`: one tool for a method, named `plugin_method`, `bookmarks_topics` for one, its arguments as JSON
+Schema, a name of the journal not taken. They are the methods an agent gets over MCP, a plugin writes a method once
+for both. A method of `'screen'` or `'system'`, or one that has not told its effect, is not offered: the model reads
+the journal, and anyone on the machine writes to it, so that a text there could ask it to call a method that restarts
+a service or changes a window, and it could take it for a request of the user. The effect is a promise of the plugin,
+not a sandbox; a plugin that changes the machine leaves it to the user, an action of its menu for one.
+
+A call runs the method by `invoke()` in the window of the job, its values checked as the ones of the bus are, and its
+answer goes to the model as JSON:
+
+- the types of the bus are taken off, `{ type = 'aa{sv}', value = list }` is the list;
+- a record of `cursor` and `fields`, the fields of an entry as JSON or as a table, is an entry: the model gets it as a
+  line numbered on in the job, as `read_journal` gives one, so that an answer names it and it becomes a line of the
+  watch, the copy of a bookmark of an entry rotated away as well;
+- an integer of 10^15 to 10^17 is a time in microseconds, of 2001 to 5138, and has its text beside it;
+- a tool of a method with an argument of `t` or `x` tells the model the time now in microseconds, it works out the
+  times it gives;
+- items go from the ends of the longest lists until the answer is within `budget`, the model is told how many;
+- an error of the method, or values it does not take, go to the model as `error: ...`.
 
 ```lua
-Arrakis = Arrakis or { }
-Arrakis.tools = Arrakis.tools or { }
-table.insert(Arrakis.tools, { name = 'uptime', description = 'How long this server has been up', reads = 'the uptime',
-  effect = 'none', parameters = { type = 'object', properties = { } },
-  run = function(arguments, context)
-    local file = io.open('/proc/uptime')
-    if not file then return 'error: /proc/uptime cannot be read' end
-    local seconds = file:read('n')
-    file:close()
-    return ('up %d hours'):format(seconds // 3600)
-  end })
+-- ~/.config/turbojedi/plugins/200-uptime.lua: the model of Arrakis gets uptime_hours
+turbojedi.on('invoke', 'hours', function()
+  local file = io.open('/proc/uptime')
+  if not file then return { error = '/proc/uptime cannot be read' } end
+  local seconds = file:read('n')
+  file:close()
+  return { hours = seconds // 3600 }
+end, { description = 'How long this server has been up, in hours', effect = 'none', arguments = { } })
 ```
-
-Only a tool that only reads is offered. The model reads the journal, and anyone on the machine writes to it: a text
-there could ask it to call a tool that restarts a service or changes a window, and the model could take it for a
-request of the user. `effect` has the values of a method of `on('invoke')`, see [LUA.md](LUA.md#methods-for-the-bus),
-and is a promise of the plugin as well, not a sandbox: `'screen'`, `'system'` and a tool that has not told it are not
-offered. A plugin that changes the machine leaves it to the user, an action of its menu for one.
 
 JSON is lua-cjson of OpenResty, built into TurboJedi: the plugin needs nothing of the distribution.

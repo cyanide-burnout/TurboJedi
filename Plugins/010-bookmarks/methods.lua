@@ -2,7 +2,9 @@
 -- https://github.com/cyanide-burnout/TurboJedi
 -- Artem Prilutskiy, 2026
 
--- Methods for an agent: the bookmarks read, never written
+-- Methods for an agent, and for the model of Arrakis, which offers the ones of effect none as its tools: the bookmarks
+-- read, never written. The entries of bookmark are records of cursor and fields, so that Arrakis numbers them as entries
+-- of its job
 
 local plugin = (...):match('^[^.]+')
 local base   = require(plugin .. '.base')

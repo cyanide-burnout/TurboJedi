@@ -54,8 +54,9 @@ A list of bookmarks, the newest first, up to 500, has two items on top, and afte
 
 A bookmark chosen gives a popup menu of Mark in the window, Show, Comment, Topic, Copy and Remove bookmark.
 
-The model of Arrakis reads them by itself as it looks into the journal, `bookmark_topics`, `find_bookmarks` and
-`read_bookmark`, see [ARRAKIS.md](ARRAKIS.md): whether what it sees has happened before and what has been found then.
+The model of Arrakis reads them by itself as it looks into the journal, by the methods of For an agent below,
+`bookmarks_topics`, `bookmarks_bookmarks` and `bookmarks_bookmark`, see [ARRAKIS.md](ARRAKIS.md): whether what it sees
+has happened before and what has been found then.
 
 ### Items of other plugins
 
@@ -83,7 +84,8 @@ end })
 
 ## For an agent
 
-Over MCP, see [MCP.md](MCP.md), an agent reads the bookmarks, it never writes them:
+Over MCP, see [MCP.md](MCP.md), an agent reads the bookmarks, it never writes them; the model of Arrakis gets the same
+methods:
 
 | Method | |
 |---|---|

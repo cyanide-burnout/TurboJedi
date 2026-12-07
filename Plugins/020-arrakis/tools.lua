@@ -14,18 +14,7 @@ local line = request.line
 
 local M = { }
 
--- Other plugins give the model tools of their own, they share the globals of Lua: an item of Arrakis.tools, { name,
--- description, parameters, reads, effect, run = func }, offered after the ones of the journal while the engine has
--- tools, and only when its effect is 'none', it only reads: the model reads the journal, which anyone on the machine
--- writes to, so that a text there would call a tool that changes something. effect is a promise of the plugin as of a
--- method of on('invoke'), 'screen' and 'system' as well, 'system' when not told. func(arguments, context) gives the
--- text of the result, an error as 'error: ...', one it raises told so as well: context.budget is the characters it
--- keeps within, context.line(entry) the line of an entry as the request has it, context.number(entry) its number in the
--- job, a new one after the ones the job has, so that the answer names it and it becomes a line of the watch. reads
--- tells what it reads, the bookmarks for one, in the status of the watch and in Status of arrakis. Bookmarks adds
--- bookmark_topics, find_bookmarks and read_bookmark. Made by whichever plugin comes first, read at every request
-Arrakis       = Arrakis       or { }
-Arrakis.tools = Arrakis.tools or { }
+-- The methods of other plugins that only read are tools of the model as well, see methods below
 
 M.ROUNDS = 8  -- Turns of calls a model makes for one answer, then it answers with what it has
 
@@ -264,52 +253,263 @@ local function values(job, arguments)
   return table.concat(kept, '\n') .. more
 end
 
--- What a tool of another plugin reads
-local function what(tool)
-  return (type(tool.reads) == 'string') and tool.reads or ('the ' .. tool.name)
-end
+-- The methods of on('invoke') of other plugins that tell what they do and only read, effect none, as tools of the model:
+-- plugin_method by name, their arguments as JSON Schema, the ones of the journal keeping their names. The model reads
+-- the journal, which anyone on the machine writes to, so that a text there would call a method that changes something;
+-- the effect is the promise of the plugin, as for the server of MCP
 
--- The tools of other plugins that only read, the ones of the journal taking their names
-local function others()
+local TYPES = {
+  s         = { type = 'string' },
+  b         = { type = 'boolean' },
+  d         = { type = 'number' },
+  i         = { type = 'integer' },
+  x         = { type = 'integer' },
+  u         = { type = 'integer', minimum = 0 },
+  t         = { type = 'integer', minimum = 0 },
+  as        = { type = 'array', items = { type = 'string' } },
+  ['a{sv}'] = { type = 'object' },
+}
+
+local MICROSECONDS = 1000000
+local DAY          = 86400 * MICROSECONDS
+
+-- An integer of an answer taken for a time: microseconds of 2001 to 5138, as the times of the journal and of the
+-- methods are
+local EARLIEST = 1000000000000000
+local LATEST   = 100000000000000000
+
+local json = cjson.new()
+json.encode_escape_forward_slash(false)
+
+local function methods()
   local list, taken = { }, { }
 
   for _, tool in ipairs(M.TOOLS) do taken[tool.name] = true end
 
-  for _, tool in ipairs(Arrakis.tools) do
-    if (type(tool) == 'table') and (type(tool.name) == 'string') and (not taken[tool.name]) and
-       (type(tool.description) == 'string') and (type(tool.parameters) == 'table') and (type(tool.run) == 'function') and
-       (tool.effect == 'none') then
-      taken[tool.name] = true
-      list[#list + 1]  = tool
+  for _, method in ipairs(turbojedi.methods()) do
+    local name = (method.plugin .. '_' .. method.method):gsub('[^%w_-]', '_'):sub(1, 64)
+
+    if (method.effect == 'none') and method.description and (not taken[name]) then
+      local properties, required, times = { }, { }, false
+
+      for argument, told in pairs(method.arguments or { }) do
+        local property = { }
+        for key, value in pairs(TYPES[told.type] or { }) do property[key] = value end
+        property.description = told.description
+        properties[argument] = property
+        if told.required then required[#required + 1] = argument end
+        times = times or (told.type == 't') or (told.type == 'x')
+      end
+
+      table.sort(required)
+
+      local parameters = { type = 'object', properties = properties }
+      if #required > 0 then parameters.required = required end
+      if not method.arguments then parameters.additionalProperties = true end
+
+      local now         = os.time()
+      local description = method.description
+
+      if times then
+        description = ('%s. Times are microseconds since the epoch: now is %d, %s, a day is %d'):format(
+          description:gsub('%.?%s*$', ''), now * MICROSECONDS, turbojedi.date('%Y-%m-%d %H:%M:%S', now), DAY)
+      end
+
+      taken[name] = true
+      list[#list + 1] = { name = name, description = description, parameters = parameters,
+                          plugin = method.plugin, method = method.method }
     end
   end
 
   return list
 end
 
--- The tools the model is offered: the ones of the journal, then the ones of other plugins
-function M.offered()
+-- A field of a copy of an entry as a text: a cut one with what is left of it, one not of UTF-8 told so, one the entry
+-- has several times as a list
+local function told(value)
+  if type(value) ~= 'table' then return (value ~= nil) and tostring(value) or nil end
+  if value.text then return value.text .. (value.cut and ' …' or '') end
+  if value.base64 then return '(binary)' end
   local list = { }
-  for _, tool in ipairs(M.TOOLS) do list[#list + 1] = tool end
-  for _, tool in ipairs(others()) do list[#list + 1] = tool end
+  for index, item in ipairs(value) do list[index] = told(item) end
   return list
 end
 
--- What a call reads, for the status of the watch
+-- An entry of an answer, a record of cursor and fields, the fields of the journal as JSON or as a table: the entry as
+-- the request has its ones, nil for another record
+local function entry(record)
+  if (type(record.cursor) ~= 'string') or ((type(record.fields) ~= 'string') and (type(record.fields) ~= 'table')) then return nil end
+
+  local fields = record.fields
+
+  if type(fields) == 'string' then
+    local decoded, value = pcall(json.decode, fields)
+    fields = (decoded and (type(value) == 'table')) and value or { }
+  end
+
+  local item = { }
+  for name, value in pairs(fields) do item[name] = told(value) end
+
+  item.MESSAGE              = item.MESSAGE or ((type(record.message) == 'string') and record.message) or nil
+  item.__CURSOR             = record.cursor
+  item.__REALTIME_TIMESTAMP = math.tointeger(record.time) or math.tointeger(tonumber(item.__REALTIME_TIMESTAMP or ''))
+  return item
+end
+
+-- An answer as the model gets it: the types of the bus taken off, an entry a line of the job, a time also as text.
+-- entries are kept as { item } until they are numbered, so that the ones left out for the budget get no number
+local ENTRY = { }
+
+local function shaped(value)
+  if math.type(value) == 'integer' then
+    if (value >= EARLIEST) and (value < LATEST) then
+      return ('%s (%d)'):format(turbojedi.date('%Y-%m-%d %H:%M:%S', value // MICROSECONDS), value)
+    end
+    return value
+  end
+
+  if type(value) ~= 'table' then return value end
+
+  -- { type = 'aa{sv}', value = ... } of the bus, an array of it a list of JSON even when empty
+  if (type(value.type) == 'string') and (value.value ~= nil) and (next(value, next(value, next(value))) == nil) then
+    local inner = shaped(value.value)
+    if (type(inner) == 'table') and value.type:match('^a[^{]') then setmetatable(inner, cjson.array_mt) end
+    return inner
+  end
+
+  local item = entry(value)
+  if item then return setmetatable({ item }, ENTRY) end
+
+  local result = { }
+  for key, inner in pairs(value) do result[key] = shaped(inner) end
+  if #value > 0 then setmetatable(result, cjson.array_mt) end
+  return result
+end
+
+-- The shaped answer encodable, its entries as their lines numbered by number, most characters at most
+local function rendered(value, number, most)
+  if type(value) ~= 'table' then return value end
+  if getmetatable(value) == ENTRY then return ('[%s] %s'):format(number(value[1]), request.clip(line(value[1]), most)) end
+
+  local result = { }
+  for key, inner in pairs(value) do result[key] = rendered(inner, number, most) end
+  return setmetatable(result, getmetatable(value))
+end
+
+-- The longest list of the answer, the one an item goes from when it is too long for the budget
+local function longest(value, found)
+  if (type(value) ~= 'table') or (getmetatable(value) == ENTRY) then return found end
+  if (#value > 0) and ((not found) or (#value > #found)) then found = value end
+  for _, inner in pairs(value) do found = longest(inner, found) end
+  return found
+end
+
+-- Every text of the answer most characters at most, by whole characters
+local function clipped(value, most)
+  for key, inner in pairs(value) do
+    if type(inner) == 'string' then
+      value[key] = request.clip(inner, most)
+    elseif (type(inner) == 'table') and (getmetatable(inner) ~= ENTRY) then
+      clipped(inner, most)
+    end
+  end
+end
+
+-- The longest text of the answer: the table it is in, its key and its bytes
+local function widest(value, holder, key, size)
+  for name, inner in pairs(value) do
+    if (type(inner) == 'string') and (#inner > (size or 0)) then
+      holder, key, size = value, name, #inner
+    elseif (type(inner) == 'table') and (getmetatable(inner) ~= ENTRY) then
+      holder, key, size = widest(inner, holder, key, size)
+    end
+  end
+  return holder, key, size
+end
+
+local SHORTEST = 40  -- Characters a text is cut to at least
+
+-- The text of an answer within the budget, JSON whole: no text longer than a quarter of it, then items of the longest
+-- lists left out from their ends, then the longest texts shorter, each by whole characters
+local function answered(job, answer)
+  local budget = job.settings.budget
+  local most   = budget // 4
+  local value  = shaped(answer)
+  local left   = 0
+  local sample = function() return '0000' end
+
+  if type(value) == 'table' then clipped(value, most) end
+
+  local text = json.encode(rendered(value, sample, most))
+
+  while #text > budget do
+    local list = longest(value)
+    if not list then break end
+
+    -- Its share of what is too much at once, then one by one
+    local drop = math.max(1, (#list * (#text - budget)) // #text)
+    for _ = 1, drop do table.remove(list) end
+
+    left = left + drop
+    text = json.encode(rendered(value, sample, most))
+  end
+
+  while (#text > budget) and (type(value) == 'table') do
+    local holder, key = widest(value)
+    local length      = holder and (utf8.len(holder[key]) or #holder[key])
+    if (not holder) or (length <= SHORTEST) then break end
+
+    -- A character is a byte at least, the excess and the ellipsis go with as many
+    holder[key] = request.clip(holder[key], math.max(SHORTEST, length - (#text - budget) - 4))
+    text = json.encode(rendered(value, sample, most))
+  end
+
+  text = json.encode(rendered(value, function(item) return number(job, item) end, most))
+
+  if left > 0 then
+    text = text .. ('\n(%d items of the lists left out for the size of the request, a narrower call gives them)'):format(left)
+  end
+
+  return text
+end
+
+-- A method called as a tool: what the model has given without nulls, its answer or its error told the model
+local function invoked(job, tool, arguments)
+  local values = { }
+
+  for key, value in pairs((type(arguments) == 'table') and arguments or { }) do
+    if value ~= cjson.null then values[key] = value end
+  end
+
+  local answer, failure = turbojedi.invoke(tool.plugin, tool.method, values)
+  if not answer then return 'error: ' .. tostring(failure):match('^[^\n]*') end
+
+  local done, text = pcall(answered, job, answer)
+  return done and text or ('error: the answer cannot be told, ' .. tostring(text))
+end
+
+-- The tools the model is offered: the ones of the journal, then the methods of other plugins
+function M.offered()
+  local list = { }
+  for _, tool in ipairs(M.TOOLS) do list[#list + 1] = tool end
+  for _, tool in ipairs(methods()) do list[#list + 1] = tool end
+  return list
+end
+
+-- What a call reads, for the status of the watch: the plugin of a method
 function M.reads(call)
-  for _, tool in ipairs(others()) do
-    if tool.name == call.name then return what(tool) end
+  for _, tool in ipairs(methods()) do
+    if tool.name == call.name then return 'the ' .. tool.plugin end
   end
   return 'the journal'
 end
 
--- What the model reads, for Status of arrakis: the journal and what the tools of other plugins read
+-- What the model reads, for Status of arrakis: the journal and the plugins of the methods it is offered
 function M.read_by()
-  local list, seen = { 'the journal' }, { ['the journal'] = true }
+  local list, seen = { 'the journal' }, { }
 
-  for _, tool in ipairs(others()) do
-    local reads = what(tool)
-    if not seen[reads] then seen[reads], list[#list + 1] = true, reads end
+  for _, tool in ipairs(methods()) do
+    if not seen[tool.plugin] then seen[tool.plugin], list[#list + 1] = true, 'the ' .. tool.plugin end
   end
 
   return (#list == 1) and list[1] or (table.concat(list, ', ', 1, #list - 1) .. ' and ' .. list[#list])
@@ -320,13 +520,8 @@ function M.run(job, call)
   if call.name == 'read_journal' then return M.read(job, call.arguments) end
   if call.name == 'field_values' then return values(job, call.arguments) end
 
-  for _, tool in ipairs(others()) do
-    if tool.name == call.name then
-      local context = { budget = job.settings.budget, line = line, number = function(item) return number(job, item) end }
-      local done, text = pcall(tool.run, (type(call.arguments) == 'table') and call.arguments or { }, context)
-      if not done then return 'error: ' .. tostring(text) end
-      return (type(text) == 'string') and text or 'error: the tool has given nothing'
-    end
+  for _, tool in ipairs(methods()) do
+    if tool.name == call.name then return invoked(job, tool, call.arguments) end
   end
 
   return 'error: there is no tool ' .. tostring(call.name)

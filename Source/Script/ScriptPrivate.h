@@ -246,6 +246,8 @@ int OnMenu(lua_State* state);
 int AddItem(lua_State* state);
 int AddSubmenu(lua_State* state);
 int OnInvoke(lua_State* state);
+int GetMethods(lua_State* state);
+int InvokeMethod(lua_State* state);
 void ForgetPluginMethods(const std::string& name);
 int GetResource(lua_State* state);
 void LoadPluginFiles(const std::string& directory, std::vector<std::string>& errors);

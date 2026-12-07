@@ -179,6 +179,8 @@ argument whatever it holds, no shell sees it.
 | `fetch(request, func, ...)` | loading, action, callback | a request over HTTP or HTTPS: with `func` its answer goes to `func(code, body, headers, ...)` later, without it the action waits for `code, body, headers` |
 | `dbus(request, func, ...)` | loading, handler, action, callback | a method of a service on D-Bus: with `func` its answer goes to `func(reply, name, text, ...)` later, without it a handler, an action or a callback waits for `reply, name, text` |
 | `services(options)` | loading, handler, action, callback | the names on a bus that have an owner, with their process and unit |
+| `methods()` | any time | the methods of `on('invoke')` of the plugins loaded, `{ plugin, method, description, effect, arguments }` each, `arguments` by their names as the options give them, `nil` for a method that has not told them; see [Methods for the bus](#methods-for-the-bus) |
+| `invoke(plugin, method, values)` | action | a method of `on('invoke')` of a plugin, called as `Invoke()` of D-Bus calls it: its values checked by its arguments the same way, run in the window of the action as of its own plugin; its answer, the table it returns. Which methods to call by their effect is for the caller |
 | `execute(argv, options)` | action, callback | runs a command, `mode` of the options tells where its output goes and whether to wait for it: `how, code`, and the output and the errors after them for `capture` |
 | `quote(argv)` | any time | the arguments as one line of `sh`, every one quoted when it has to be |
 | `regex(text, pattern, flags)` | any time | the first match, or `nil` |
@@ -219,6 +221,7 @@ The functions tell two kinds of trouble apart, the way `io.open` of Lua does:
 | `watch:follow` | `nil` and the reason when its journal cannot be opened |
 | `lock` | `nil, 'busy'` while another process holds the file, `nil` and the reason when it cannot be taken |
 | `notify` | `nil` and the reason when the directory cannot be watched |
+| `invoke` | `nil` and the reason when there is no such method, it does not take the values, or it has raised an error |
 
 An error raised goes to the window of the plugins with the name of the plugin and the place in it:
 
@@ -813,6 +816,9 @@ busctl --system call me.burnaway.TurboJedi.U1000.P4242 /me/burnaway/TurboJedi me
   returned is an empty answer.
 - An error of the function goes to the caller as `Failed` with its message; the user is not told.
 - Only the methods a plugin has registered are there; a plugin that has failed to load has none.
+- Another plugin calls them by `invoke()`, and the model of Arrakis gets the ones of the effect `none` as its tools,
+  see [ARRAKIS.md](ARRAKIS.md#methods-of-plugins): a method written once serves a program on the bus, an agent and the
+  model alike.
 
 The options tell a caller what the method does and takes, `ListMethods()` of DBUS.md gives them; the server of MCP
 offers an agent only the methods that have a description and the effect `none` or `screen`:
