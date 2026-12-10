@@ -3,6 +3,26 @@
 Every release has a theme of its own, the patch releases after it finish the same one. Packages of every release are on
 the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases).
 
+## 0.23 — 2026-12-10
+
+A method of a plugin is written once: a program on the bus, an agent over MCP and the model of Arrakis call the same
+one, its values checked the same way, its effect telling all of them what it does.
+
+- The methods of `on('invoke')` that tell what they do and only read, `effect = 'none'`, are tools of the model of
+  Arrakis, one tool for a method, `plugin_method`, its arguments as JSON Schema; the answer goes to the model within
+  `budget`, an entry of it numbered as one of `read_journal` and a line of the watch, a time in microseconds with its
+  text. The model reads the bookmarks so, `bookmarks_topics`, `bookmarks_bookmarks` and `bookmarks_bookmark`. A method
+  of `screen` or `system`, or of no effect told, is not offered: a text in the journal could ask the model to call it
+- Plugins: `turbojedi.methods()` lists the methods of the plugins loaded, `turbojedi.invoke()` calls one from an
+  action, in its window, its values checked as `Invoke()` of D-Bus checks them; the type `aa{sv}`, a list of objects,
+  for the arguments of a method on the bus and over MCP as well
+- Arrakis offers the method `explain`: entries, or notes kept over time with their entries, explained by the model for
+  another plugin, a program on the bus or an agent over MCP. Called over the bus it opens no window and the answer
+  stays in the watch; notes past `budget` are told by their texts, then by a sample over their time with how many
+  there are by day, week or month
+- A list of bookmarks has Ask ... about them for every plugin with a method `explain`, Ask Arrakis about them among
+  them; `Bookmarks.items` of 0.18 is gone, a plugin offers `explain` instead
+
 ## 0.22 — 2026-12-07
 
 Arrakis looks into the journal by itself: it reads more of it before it answers, suggests windows to look further in
