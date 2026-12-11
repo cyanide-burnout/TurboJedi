@@ -48,6 +48,7 @@ jobs:
           - { name: ubuntu-24.04, image: 'ubuntu:24.04' }
           - { name: ubuntu-26.04, image: 'ubuntu:26.04' }
           - { name: fedora-44,    image: 'fedora:44' }
+          - { name: fedora-45,    image: 'fedora:45' }
           - { name: el9,          image: 'almalinux:9' }
           - { name: el10,         image: 'almalinux:10' }
           - { name: amzn2023,     image: 'amazonlinux:2023' }
