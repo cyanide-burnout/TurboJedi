@@ -1,6 +1,6 @@
 # Plugins of TurboJedi
 
-The Actions menu of an entry is made by plugins in Lua 5.4. A plugin looks at the entry under the cursor and offers
+The Actions menu of an entry is made by plugins in Lua 5.4 or 5.5. A plugin looks at the entry under the cursor and offers
 what can be done with it: the status of its unit, a ban of an address in its message, a command of your own with a
 value of one of its fields. TurboJedi itself knows nothing of the services: it gives the fields of the entry, the menu,
 dialogs and ways to run commands.

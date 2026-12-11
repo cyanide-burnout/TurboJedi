@@ -5,7 +5,7 @@ log analysis: what journalctl shows, in windows side by side in the terminal. Ev
 its filter goes to the journal as a query, so a window of one unit or of errors only reads just those
 entries, while other windows follow the whole system next to it.
 
-It is scriptable in Lua 5.4: plugins make the Actions menu of an entry and watch the journal as it comes, see
+It is scriptable in Lua 5.4 or 5.5: plugins make the Actions menu of an entry and watch the journal as it comes, see
 [plugins](Documentation/PLUGINS.md).
 
 Language models work with it both ways:
@@ -27,7 +27,7 @@ Language models work with it both ways:
   another agent the windows you have open, over SSH; the agent finds and points at entries on your screen, you act. See
   [MCP.md](Documentation/MCP.md)
 
-Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PCRE2, Lua 5.4, libcurl, SQLite,
+Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PCRE2, Lua 5.4 or 5.5, libcurl, SQLite,
 [libzip](https://libzip.org), [lua-cjson](https://github.com/openresty/lua-cjson) and
 [lsqlite3](https://lua.sqlite.org/home/index).
 
@@ -57,7 +57,7 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
 - List of the windows to go to, narrowed down by a filter
 - Go to a time, and every other window to the time of the selected line: what happened elsewhere at that moment
 - Details of an entry with all its fields, a field there opens a window narrowed to it
-- Actions of an entry by plugins in Lua 5.4: Alt-F10, A, F11, Shift-F10 or a right click opens the menu of what the
+- Actions of an entry by plugins in Lua: Alt-F10, A, F11, Shift-F10 or a right click opens the menu of what the
   plugins offer for it, Alt-P the Plugins menu of what they do without one. The plugins of the package:
   [bookmarks](Documentation/BOOKMARKS.md), an entry or a selection kept with a comment and a topic after the journal
   has rotated; [Arrakis](Documentation/ARRAKIS.md), a language model of your choice that explains the entries; the unit
