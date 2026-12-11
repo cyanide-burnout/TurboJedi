@@ -95,7 +95,7 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
 ## Installation
 
 Ready packages of every release are on the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases/latest):
-Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, Fedora 44, RHEL 9 and 10 (and their rebuilds), Amazon Linux 2023,
+Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, Fedora 44 and 45, RHEL 9 and 10 (and their rebuilds), Amazon Linux 2023,
 openSUSE Tumbleweed and Leap 16 on amd64 and arm64, Arch Linux on amd64. GitHub Actions builds each of them in a container
 of its distribution. The script takes the one that fits:
 
