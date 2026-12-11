@@ -3,6 +3,13 @@
 Every release has a theme of its own, the patch releases after it finish the same one. Packages of every release are on
 the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases).
 
+## 0.23.1 — 2026-12-11
+
+- Packages for Fedora 45 on amd64 and arm64, `install.sh` and Check for updates take them; thanks to Aleksandr
+  Stepchenko ([astepchenko](https://github.com/astepchenko)), who has asked for them
+- TurboJedi builds with Lua 5.5 as well as 5.4, Fedora 45 has 5.5 alone; LUA.md tells how a plugin runs on both
+- ARRAKIS.md tells the models of Arrakis as the manifest has them, `arrakis-s` the one that suggests windows
+
 ## 0.23 — 2026-12-10
 
 A method of a plugin is written once: a program on the bus, an agent over MCP and the model of Arrakis call the same
