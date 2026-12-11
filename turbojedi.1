@@ -243,7 +243,7 @@ name or a GID for its members, then \fBmethods=\fR the methods it may call, all 
 \fBInvoke:\fIplugin\fR or \fBInvoke:\fIplugin.method\fR for the methods of one plugin. See DBUS.md.
 .TP
 .I $XDG_CONFIG_HOME/turbojedi/plugins
-Plugins of the user in Lua 5.4, \fI~/.config/turbojedi/plugins\fR without XDG_CONFIG_HOME.
+Plugins of the user in Lua 5.4 or 5.5, \fI~/.config/turbojedi/plugins\fR without XDG_CONFIG_HOME.
 .TP
 .I /usr/share/turbojedi/plugins, /usr/local/share/turbojedi/plugins
 Plugins of the package and of the machine; \fI/usr/share/turbojedi/examples\fR has more of them to link.
@@ -254,7 +254,7 @@ The policy that lets TurboJedi take its name on the system bus, \fI/etc/dbus-1/s
 .I /usr/bin/turbojedi-mcp.py
 The server of the Model Context Protocol for AI agents.
 .SH PLUGINS
-The Actions menu of an entry is made by plugins in Lua 5.4: the \fI*.lua\fR files of the directories above, run
+The Actions menu of an entry is made by plugins in Lua 5.4 or 5.5: the \fI*.lua\fR files of the directories above, run
 once at start in the order of their names. A file of the same name in the directory of the user takes the place
 of the one of the package, an empty one leaves it out. Run by root, a plugin is used only when nobody but root,
 or the group root or staff of /usr/local, can change it and every directory above it. Every action is a command

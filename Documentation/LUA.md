@@ -1,6 +1,6 @@
 # Lua interface of TurboJedi
 
-Plugins of TurboJedi are written in Lua 5.4: what they are, where they are and how one is turned on is in
+Plugins of TurboJedi are written in Lua 5.4 or 5.5: what they are, where they are and how one is turned on is in
 [PLUGINS.md](PLUGINS.md). This is how to write one.
 
 ## How a plugin works
@@ -444,15 +444,18 @@ end
 
 ## Lua
 
-The plugins run in Lua 5.4 of the distribution, with its whole standard library: `string`, `table`, `math`, `utf8`,
+The plugins run in Lua 5.4 or 5.5 of the distribution, with its whole standard library: `string`, `table`, `math`, `utf8`,
 `io`, `os`. A plugin is trusted as a shell script of the user is: there is no sandbox. What is not to be trusted is the
 entry, the journal of another machine above all; that is why commands are lists of arguments.
 
 All plugins share one state of Lua, a global of one is seen by the others: keep your names `local`.
 
+Fedora 45 and later have Lua 5.5, the rest 5.4. A plugin that runs on both names nothing `global` and assigns no
+control variable of a `for` loop, errors of 5.5 when it loads, and declares no `global` of 5.5, an error of 5.4.
+
 ### Modules of Lua
 
-A plugin may `require` any module installed for Lua 5.4 in the system: luasocket, a library of JSON, a client of MQTT.
+A plugin may `require` any module installed for the Lua of TurboJedi in the system: luasocket, a library of JSON, a client of MQTT.
 `package.path` and `package.cpath` keep the directories of the system, only the paths relative to the current directory
 are taken out, and `lib/` of the plugin directories is looked into first. Under root, the modules of `lib/` are checked
 the way the plugins are; the ones of the system directories belong to its packages.

@@ -276,22 +276,26 @@ journals and on Loghub (CC BY 4.0): questions about the models, how they are tau
 `arrakis-local.sh` offers the models of the manifest and takes the best one the free memory of the machine carries; any
 other can be chosen with `--model NAME`. Every model answers in Russian and in English, as the plugin asks.
 
-| Model | For a server with | Free RAM | Download | Grade, RU / EN | Speed | First word | Invents |
-|---|---|---|---|---|---|---|---|
-| `arrakis-l` | 16 GB and more | 9.7 GB | 5.3 GB | **9.55 / 9.61** | 15 tok/s | 1.5 s | 1% |
-| `arrakis-m` | 8 GB | 5.8 GB | 3.4 GB | 9.29 / 9.51 | 26 tok/s | 0.5 s | 2% |
-| `arrakis-s` | 4 GB | 3.0 GB | 1.3 GB | 9.40 / 9.23 | 33 tok/s | 0.9 s | 3% |
-| `arrakis-xs` | 2 GB | 1.7 GB | 0.8 GB | 8.87 / 8.89 | 42 tok/s | 0.5 s | 8% |
+| Model | For a server with | Free RAM | Download | Grade, RU / EN | Speed | First word | Invents | Windows |
+|---|---|---|---|---|---|---|---|---|
+| `arrakis-l` | 16 GB and more | 9.7 GB | 5.3 GB | **9.55 / 9.61** | 15 tok/s | 1.5 s | 1% | no |
+| `arrakis-m` | 8 GB | 5.8 GB | 3.4 GB | 9.29 / 9.51 | 26 tok/s | 0.5 s | 2% | no |
+| `arrakis-s` | 4 GB | 3.0 GB | 1.3 GB | 9.29 | 33 tok/s | 0.9 s | 5% | **yes** |
+| `arrakis-xs` | 2 GB | 1.7 GB | 0.8 GB | 9.08 / 9.13 | 42 tok/s | 0.5 s | 6% | no |
 
 - **Grade**: the cause and the advice, 1 to 5 each, given by a judge on episodes of real journals kept apart from
-  the training; the bases as they are have 3.6 to 8.9 on the same.
+  the training; the bases as they are have 3.6 to 8.9 on the same. `arrakis-s` has the grade of both languages
+  together.
 - **Speed, first word**: llama-server on the CPU alone, 16 threads of a Xeon E5-2699 v3 (AVX2); fewer or older cores
   are slower. An answer is a few sentences, 100–250 tokens.
 - **Invents**: answers the judge finds stating what the entries do not support.
+- **Windows**: the model has been taught to suggest windows of the journal, its `windows` in the manifest; the others
+  get `windows = no` from `arrakis-local.sh` and answer without them.
 
 How to choose:
 
-- **`arrakis-s` is the default for most servers**: nearly the grade of the larger ones in a third of their memory.
+- **`arrakis-s` is the default for most servers**: nearly the grade of the larger ones in a third of their memory,
+  and the one today that suggests windows to look further in.
 - **`arrakis-l`** where memory is plenty, a workstation or a host of virtual machines: the best answers, the
   fewest invented, at half the speed.
 - **`arrakis-m`** is as good as `arrakis-s` for twice the memory; it is worth it where its quick first word matters,
