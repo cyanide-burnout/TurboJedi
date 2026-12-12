@@ -63,6 +63,7 @@ body:
       options:
         - A package of a release
         - install.sh
+        - deb-get
         - Built from the sources
   - type: checkboxes
     id: mcp
