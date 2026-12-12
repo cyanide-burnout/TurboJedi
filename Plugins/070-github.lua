@@ -404,19 +404,24 @@ end
 -- Choices
 
 -- Both questions from the menu, the one not answered yet on start
--- What to check once a day, one list for both; Esc on the first start is Nothing, from the menu it leaves the choice
-local CHOICES = { 'Nothing', 'Only updates', 'Only announcements', 'Updates and announcements' }
+-- What to check once a day, one list with a mark for each; Esc on the first start ticks none, from the menu it leaves
+-- the choice
+local CHOICES = { 'Updates', 'Announcements' }
 
 local function ask(first)
-  local updates       = choice.updates ~= 'no'
-  local announcements = choice.announcements ~= 'no'
-  local _, index      = turbojedi.choose('Check GitHub once a day for', CHOICES, (updates and 2 or 1) + (announcements and 2 or 0))
+  local initial = { }
 
-  if (not index) and (not first) then return end
+  if choice.updates ~= 'no' then initial[#initial + 1] = 1 end
+  if choice.announcements ~= 'no' then initial[#initial + 1] = 2 end
 
-  index                = (index or 1) - 1
-  choice.updates       = ((index % 2) == 1) and 'yes' or 'no'
-  choice.announcements = (index >= 2) and 'yes' or 'no'
+  local _, ticked = turbojedi.choose('Check GitHub once a day for', CHOICES, initial, { multiple = true })
+  local chosen    = { }
+
+  if (not ticked) and (not first) then return end
+
+  for _, index in ipairs(ticked or { }) do chosen[index] = true end
+  choice.updates       = chosen[1] and 'yes' or 'no'
+  choice.announcements = chosen[2] and 'yes' or 'no'
 
   -- A choice just made is checked at once, whenever the last check has been
   write(choice)

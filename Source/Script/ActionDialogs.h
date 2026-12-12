@@ -31,8 +31,9 @@ bool AskActionConfirm(const std::string& text);
 // A line to edit, false when cancelled
 bool AskActionInput(const std::string& prompt, std::string& value);
 
-// One of the items, the initial one under the cursor; -1 when cancelled
-int AskActionChoice(const std::string& title, const std::vector<std::string>& items, int initial);
+// One of the items, the initial one under the cursor; -1 when cancelled. With marks, one for an item, several are
+// ticked by Space or a double click, the ones ticked before shown so, and the index is the one under the cursor at OK
+int AskActionChoice(const std::string& title, const std::vector<std::string>& items, int initial, std::vector<bool>* marks = nullptr);
 
 // A popup menu of the items, which it takes, as the Actions menu opens: under where, or in the middle of the desktop
 // when where.x is negative; a title on its upper frame when there is one; Right opens a submenu as Enter does, Left and

@@ -260,8 +260,8 @@ release. Check for updates and Check for announcements of the Plugins menu ask a
 whatever has been chosen; Settings... of github there asks again what to check. A check of the day that has failed tells why in the console, Plugins →
 Console.
 
-The first start asks once what to check once a day: Nothing, Only updates, Only announcements or Updates and
-announcements, Esc is Nothing; the list starts on the choice of the check on start of TurboJedi 0.23.1 and before. The choices are in `$XDG_CONFIG_HOME/turbojedi/github.conf`, the
+The first start asks once what to check once a day, Updates and Announcements, each with a mark: Space ticks one,
+Enter is OK, Esc ticks none; the mark of the updates starts as the check on start of TurboJedi 0.23.1 and before. The choices are in `$XDG_CONFIG_HOME/turbojedi/github.conf`, the
 time of the last check and what has been told in `$XDG_STATE_HOME/turbojedi/github.conf`. Under `sudo` they are the
 files of your home, written as you, so root asks nothing you have answered already. Without the plugin nothing is asked and
 nothing is checked: a link of `github.lua` to `/dev/null` among the plugins of the user leaves it out, see

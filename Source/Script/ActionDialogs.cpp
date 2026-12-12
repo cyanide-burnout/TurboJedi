@@ -162,36 +162,60 @@ static ushort Ask(const char* title, const std::string& text, bool question)
 
 // ChoiceList
 
+// Items to choose one of, or with marks to tick several: Space or a double click ticks the one under the cursor then
+// instead of choosing it, Enter is OK of the dialog
 class ChoiceList : public TListViewer
 {
   public:
 
-    ChoiceList(const TRect& bounds, TScrollBar* vertical, const std::vector<std::string>& items);
+    ChoiceList(const TRect& bounds, TScrollBar* vertical, const std::vector<std::string>& items, std::vector<bool>* marks = nullptr);
 
     void getText(char* destination, short item, short length) override;
+    void selectItem(short item) override;
 
   private:
 
     const std::vector<std::string>& items;
+    std::vector<bool>* marks;
 };
 
-ChoiceList::ChoiceList(const TRect& bounds, TScrollBar* vertical, const std::vector<std::string>& items) :
+ChoiceList::ChoiceList(const TRect& bounds, TScrollBar* vertical, const std::vector<std::string>& items, std::vector<bool>* marks) :
   TListViewer(bounds, 1, nullptr, vertical),
-  items(items)
+  items(items),
+  marks(marks)
 {
   setRange(items.size());
 }
 
 void ChoiceList::getText(char* destination, short item, short length)
 {
+  std::string text;
+
   if ((item >= 0) &&
       ((size_t)item < items.size()))
   {
-    strnzcpy(destination, items[item].c_str(), length);
+    text = (marks != nullptr) ? (((*marks)[item] ? "[X] " : "[ ] ") + items[item]) : items[item];
+    strnzcpy(destination, text.c_str(), length);
     return;
   }
 
   *destination = '\0';
+}
+
+void ChoiceList::selectItem(short item)
+{
+  if (marks == nullptr)
+  {
+    TListViewer::selectItem(item);
+    return;
+  }
+
+  if ((item >= 0) &&
+      ((size_t)item < marks->size()))
+  {
+    (*marks)[item] = !(*marks)[item];
+    drawView();
+  }
 }
 
 // ChoiceDialog
@@ -490,7 +514,7 @@ bool AskActionInput(const std::string& prompt, std::string& value)
   return result == cmOK;
 }
 
-int AskActionChoice(const std::string& title, const std::vector<std::string>& items, int initial)
+int AskActionChoice(const std::string& title, const std::vector<std::string>& items, int initial, std::vector<bool>* marks)
 {
   int width;
   int height;
@@ -508,14 +532,19 @@ int AskActionChoice(const std::string& title, const std::vector<std::string>& it
 
   for (const std::string& item : items)
   {
-    width = std::max(width, strwidth(item) + 7);
+    width = std::max(width, strwidth(item) + ((marks != nullptr) ? 11 : 7));
+  }
+
+  if (marks != nullptr)
+  {
+    marks->resize(items.size(), false);
   }
 
   width  = std::min(width, desktop.b.x - 4);
   height = std::min<int>(items.size() + 7, desktop.b.y - 2);
   dialog = new ChoiceDialog(TRect(0, 0, width, height), title.c_str());
   bar    = new TScrollBar(TRect(width - 3, 2, width - 2, height - 4));
-  list   = new ChoiceList(TRect(2, 2, width - 3, height - 4), bar, items);
+  list   = new ChoiceList(TRect(2, 2, width - 3, height - 4), bar, items, marks);
 
   dialog->options |= ofCentered;
   dialog->insert(bar);

@@ -109,18 +109,40 @@ int AskInput(lua_State* state)
   return 1;
 }
 
+// An item of the list, by its index or by itself: its index from 0, or the size of the list when it has none such
+static size_t FindChoiceItem(lua_State* state, int index, const std::vector<std::string>& items)
+{
+  std::string value;
+
+  if (lua_isinteger(state, index))
+  {
+    return ((lua_tointeger(state, index) >= 1) && (lua_tointeger(state, index) <= (lua_Integer)items.size())) ?
+      (size_t)(lua_tointeger(state, index) - 1) : items.size();
+  }
+
+  if (GetString(state, index, value))
+  {
+    return std::find(items.begin(), items.end(), value) - items.begin();
+  }
+
+  return items.size();
+}
+
 int AskChoice(lua_State* state)
 {
   int chosen;
   int initial;
+  size_t found;
+  bool multiple;
   std::string title;
   std::string value;
   std::vector<std::string> items;
+  std::vector<bool> marks;
 
   if ((!GetString(state, 1, title)) ||
       (lua_type(state, 2) != LUA_TTABLE))
   {
-    return Fail(state, "choose() takes a title and a list of items");
+    return Fail(state, "choose() takes a title, a list of items, the initial one and options");
   }
 
   for (lua_Integer number = 1; number <= (lua_Integer)lua_rawlen(state, 2); number ++)
@@ -144,25 +166,70 @@ int AskChoice(lua_State* state)
     return 1;
   }
 
-  initial = 0;
+  initial  = 0;
+  multiple = GetFlag(state, 4, "multiple");
+  marks.resize(items.size(), false);
 
-  if (lua_isinteger(state, 3))
+  if (multiple &&
+      (lua_type(state, 3) == LUA_TTABLE))
   {
-    // An index of the list
-    initial = lua_tointeger(state, 3) - 1;
+    // The items ticked to start with, by their indexes or by themselves; the cursor on the first of them
+    initial = items.size();
+
+    for (lua_Integer number = 1; number <= (lua_Integer)lua_rawlen(state, 3); number ++)
+    {
+      lua_rawgeti(state, 3, number);
+      found = FindChoiceItem(state, lua_gettop(state), items);
+      lua_pop(state, 1);
+
+      if (found < items.size())
+      {
+        marks[found] = true;
+        initial      = std::min<int>(initial, found);
+      }
+    }
+
+    initial = (initial < (int)items.size()) ? initial : 0;
   }
-  else if (GetString(state, 3, value))
+  else
   {
-    // An item of it
-    initial = std::find(items.begin(), items.end(), value) - items.begin();
+    // An index of the list or an item of it, ticked as well when several are chosen
+    found   = FindChoiceItem(state, 3, items);
+    initial = (found < items.size()) ? found : 0;
+
+    if (multiple &&
+        (found < items.size()))
+    {
+      marks[found] = true;
+    }
   }
 
-  chosen = AskActionChoice(title, items, initial);
+  chosen = AskActionChoice(title, items, initial, multiple ? &marks : nullptr);
 
   if (chosen < 0)
   {
     lua_pushnil(state);
     return 1;
+  }
+
+  if (multiple)
+  {
+    // The items ticked and their indexes, two lists in the order of the items; empty ones when none is
+    lua_newtable(state);
+    lua_newtable(state);
+
+    for (size_t index = 0; index < items.size(); index ++)
+    {
+      if (marks[index])
+      {
+        lua_pushlstring(state, items[index].data(), items[index].size());
+        lua_rawseti(state, -3, lua_rawlen(state, -3) + 1);
+        lua_pushinteger(state, index + 1);
+        lua_rawseti(state, -2, lua_rawlen(state, -2) + 1);
+      }
+    }
+
+    return 2;
   }
 
   lua_pushlstring(state, items[chosen].data(), items[chosen].size());
