@@ -493,10 +493,14 @@ local function update()
   state.shown  = key
   write(state, { state = true })
 
-  turbojedi.message(text ..
-    '\n\nThe release and its packages:\n  ' .. REPOSITORY .. '/releases/tag/' .. tag ..
-    '\n\nDebian, Ubuntu, Fedora, RHEL, Amazon Linux, openSUSE and Arch update with the install script:\n  ' .. COMMAND ..
-    '\n\nEnter on its line in the watch GitHub copies either of them.', 'GitHub')
+  local link  = REPOSITORY .. '/releases/tag/' .. tag
+  local index = turbojedi.message(text ..
+    '\n\nThe release and its packages:\n  ' .. link ..
+    '\n\nDebian, Ubuntu, Fedora, RHEL, Amazon Linux, openSUSE and Arch update with the install script:\n  ' .. COMMAND,
+    'GitHub', { buttons = { 'Copy ~U~RL', 'Copy co~m~mand' } })
+
+  if index == 1 then turbojedi.copy(link) end
+  if index == 2 then turbojedi.copy(COMMAND) end
 end
 
 local function listen()

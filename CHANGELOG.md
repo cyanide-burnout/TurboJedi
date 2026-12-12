@@ -3,25 +3,23 @@
 Every release has a theme of its own, the patch releases after it finish the same one. Packages of every release are on
 the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases).
 
-## 0.23.3 — 2026-12-12
+## 0.24 — 2026-12-12
 
-- The plugin of GitHub asks once what to check once a day, Updates and Announcements, each with a mark, none ticked
-  until you tick it; Settings... in the Plugins menu shows the same list, Esc there leaves the choice as it is
-- Plugins: `choose()` ticks several items with `{ multiple = true }`, Space or a double click on one, Enter for OK;
-  it gives the items ticked and their indexes. See [LUA.md](Documentation/LUA.md)
-
-## 0.23.2 — 2026-12-12
+TurboJedi itself never goes to the network: a newer release and the announcements of the project come from a plugin of
+the package, written with the functions every plugin has, and the ones it has wanted are there for every plugin now.
 
 - Check for updates is the plugin `070-github.lua` of the package now, TurboJedi itself never goes to the network: a
   newer release, or the package of another distribution after an upgrade of the system, is a line of the watch GitHub
   that brings the list of watches up, Enter on it copies the address or the command of the install script. Check for
-  updates has moved from the Help menu to the Plugins menu; the choice of the check on start in `update.conf` is kept
+  updates has moved from the Help menu to the Plugins menu, its dialog has Copy URL and Copy command; the choice of
+  the check on start in `update.conf` is kept
 - The announcements of the project: the open discussions of Announcements on GitHub are lines of the watch GitHub, a
-  new one brings the list up, a closed one leaves it; asked once on the first start, Check for announcements of the
-  Plugins menu asks at once and Settings... there changes both choices. See
-  [Check for updates](Documentation/USAGE.md#check-for-updates)
-- Plugins: `turbojedi.target`, the distribution a package is built for, and `turbojedi.repository`, the address on
-  GitHub the build comes from
+  new one brings the list up, a closed one leaves it. See [Check for updates](Documentation/USAGE.md#check-for-updates)
+- The first start asks once what to check once a day, Updates and Announcements, each with a mark, none ticked until
+  you tick it; Settings... in the Plugins menu shows the same list, Esc there leaves the choice as it is
+- Plugins: `choose()` ticks several items with `{ multiple = true }`, `message()` takes buttons of its own with
+  `{ buttons = { ... } }`; `turbojedi.target`, the distribution a package is built for, and `turbojedi.repository`,
+  the address on GitHub the build comes from. See [LUA.md](Documentation/LUA.md)
 - A survey of how TurboJedi is used, the
   [polls](https://github.com/cyanide-burnout/TurboJedi/discussions/6) in the Discussions of the project
 

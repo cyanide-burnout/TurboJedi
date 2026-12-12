@@ -257,7 +257,7 @@ until it is closed. A new one brings the list of watches up with a bell and a no
 check only for the announcements of the last 30 days; the next start puts the lines back from what the last check has
 found, read, without going to GitHub. Enter on a line copies the address, or the command of the install script for a
 release. Check for updates and Check for announcements of the Plugins menu ask at once and answer in a dialog,
-whatever has been chosen; Settings... of github there asks again what to check. A check of the day that has failed tells why in the console, Plugins →
+whatever has been chosen, Copy URL and Copy command in the one of a newer release; Settings... of github there asks again what to check. A check of the day that has failed tells why in the console, Plugins →
 Console.
 
 The first start asks once what to check once a day, Updates and Announcements, each with a mark: Space ticks one,

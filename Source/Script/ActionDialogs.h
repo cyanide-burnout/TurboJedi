@@ -25,6 +25,10 @@ void ShowActionText(const char* title, const std::string& text);
 bool AskActionText(const char* title, const std::string& text, const std::string& prompt, const std::vector<std::string>& items,
                    const std::string& label, std::string& value, int& chosen);
 
+// A short text with buttons of its own under it and Close after them, the first one the default: the index of the one
+// pressed, -1 by Close or Esc
+int AskActionButton(const char* title, const std::string& text, const std::vector<std::string>& buttons);
+
 // Yes or No, No is the default one, Esc is No as well
 bool AskActionConfirm(const std::string& text);
 

@@ -13,10 +13,12 @@
 
 // message(text, title, options): the text with OK; { input = prompt } puts a line to type a question into under it, the
 // line comes back by Ask, nil by Close or an empty line; items = { ... } a list between them under list = label, nil
-// and the index of the item chosen from it
+// and the index of the item chosen from it; buttons = { ... } instead puts buttons of its own before Close, the index of
+// the one pressed comes back
 int ShowMessage(lua_State* state)
 {
   int chosen;
+  bool typed;
   std::string text;
   std::string title;
   std::string prompt;
@@ -32,10 +34,48 @@ int ShowMessage(lua_State* state)
 
   if (!lua_isnoneornil(state, 3))
   {
-    if ((lua_type(state, 3) != LUA_TTABLE) ||
-        (!GetOption(state, 3, "input", prompt)))
+    if (lua_type(state, 3) != LUA_TTABLE)
     {
-      return Fail(state, "message() takes options of { input = prompt } after the title");
+      return Fail(state, "message() takes options of { input = prompt } or { buttons = { ... } } after the title");
+    }
+
+    lua_getfield(state, 3, "buttons");
+
+    if (!lua_isnil(state, -1))
+    {
+      // Buttons of its own before Close: the index of the one pressed, nil by Close or Esc
+      lua_getfield(state, 3, "input");
+      typed = !lua_isnil(state, -1);
+      lua_pop(state, 1);
+
+      if (typed ||
+          (lua_type(state, -1) != LUA_TTABLE) ||
+          (lua_rawlen(state, -1) == 0) ||
+          (lua_rawlen(state, -1) > 4) ||
+          (!GetArguments(state, lua_gettop(state), items)))
+      {
+        lua_pop(state, 1);
+        return Fail(state, "buttons of message() are a list of up to 4 strings, without input");
+      }
+
+      lua_pop(state, 1);
+      chosen = AskActionButton(title.empty() ? "Message" : title.c_str(), text, items);
+
+      if (chosen < 0)
+      {
+        lua_pushnil(state);
+        return 1;
+      }
+
+      lua_pushinteger(state, chosen + 1);
+      return 1;
+    }
+
+    lua_pop(state, 1);
+
+    if (!GetOption(state, 3, "input", prompt))
+    {
+      return Fail(state, "message() takes options of { input = prompt } or { buttons = { ... } } after the title");
     }
 
     lua_getfield(state, 3, "items");
