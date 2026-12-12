@@ -242,8 +242,21 @@ written the same way in `Source/Journal/JournalHighlighter.cpp`.
 
 ## Check for updates
 
-Check for updates in the Help menu asks GitHub for the latest release only when chosen, shows it with the command of
-the install script; nothing goes to the network otherwise. Its answer has the choice of a check on start, once a day and
-only about a newer release, kept in `$XDG_CONFIG_HOME/turbojedi/update.conf`; the first start without that file asks for
-the choice once, Yes or No. Under `sudo` it is the file of your home, written as you, so root asks nothing you have
-answered already.
+TurboJedi itself never goes to the network. `070-github.lua`, a plugin of the package, asks the repository on GitHub
+the build comes from, once a day while TurboJedi is open and only what you have chosen:
+
+- **updates**: the latest release, told about when it is newer than this build, or when the package is built for another
+  distribution than the system has become after an upgrade;
+- **announcements**: the discussions of Announcements, which only the authors of TurboJedi start: a release, a survey,
+  the plans. Every new one is told about, the first check only about the ones of the last 30 days.
+
+Either goes as a line to the watch GitHub, F12, without a dialog: `Watch 1/1 *` in the status line tells it. Enter on
+the line copies the address, or the command of the install script for a release. Plugins → GitHub → Check for updates
+asks at once and answers in a dialog, Plugins → GitHub → Settings asks both questions again.
+
+The first start asks about each once, Yes or No; the choice of the check on start of TurboJedi 0.23.1 and before is
+kept, only the announcements are asked about then. The choices are in `$XDG_CONFIG_HOME/turbojedi/github.conf`, the
+time of the last check and what has been told in `$XDG_STATE_HOME/turbojedi/github.conf`. Under `sudo` they are the
+files of your home, written as you, so root asks nothing you have answered already. Without the plugin nothing is asked and
+nothing is checked: a link of `github.lua` to `/dev/null` among the plugins of the user leaves it out, see
+[PLUGINS.md](PLUGINS.md#where-plugins-are).

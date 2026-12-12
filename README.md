@@ -92,8 +92,8 @@ tell what to work on next.
   in a column per interval; a column takes every journal window to its time
 - Layouts: all windows with their filters, columns and places, saved to and opened from INI files;
   the last one comes back on the next start
-- Check for updates in the Help menu, only when chosen or once a day when you say so; nothing goes to the network
-  otherwise
+- A newer release and the announcements of the project in the watch GitHub, once a day when you say so, Check for
+  updates in the Plugins menu; only `070-github.lua` goes to the network for it, TurboJedi itself never does
 
 ## Installation
 
@@ -108,7 +108,7 @@ curl -fsSL https://raw.githubusercontent.com/cyanide-burnout/TurboJedi/master/in
 
 It asks for sudo when not run as root, `TURBOJEDI_VERSION=0.6` before `sh` takes that release instead of the latest one.
 Run again, it updates TurboJedi and leaves it alone when that release is installed already. After an upgrade of the
-distribution it puts the package of the same release built for the new one; Check for updates tells about it as well.
+distribution it puts the package of the same release built for the new one; `070-github.lua` tells about it as well.
 Raspberry Pi OS of 64 bits is Debian on arm64 and has packages; on 32 bits (armhf) TurboJedi builds from the sources.
 By hand:
 

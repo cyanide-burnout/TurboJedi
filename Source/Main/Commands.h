@@ -26,11 +26,6 @@ enum
   cmJournalWrap,
   cmJournalHelp,
   cmJournalAbout,
-  cmJournalUpdate,
-  cmJournalUpdated,            // The check for a newer release is over
-  cmJournalUpdateAsk,          // Nobody has chosen or declined the check on start yet
-  cmUpdateCopyLink,
-  cmUpdateCopyCommand,
   cmJournalGoTo,
   cmJournalSync,
   cmJournalSyncTo,             // Broadcast with a JournalMoment

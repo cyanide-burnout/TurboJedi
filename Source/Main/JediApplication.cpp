@@ -30,9 +30,6 @@
 #include "TimelineWindow.h"
 #include "Commands.h"
 #include "JournalSource.h"
-#ifdef USE_UPDATE
-#include "UpdateDialog.h"
-#endif
 #include "JediProcess.h"
 #include "JediScript.h"
 #include "JediService.h"
@@ -54,7 +51,7 @@
 
 // JediApplication
 
-JediApplication::JediApplication(const JournalFilter& filter, int history, const std::string& layout, const std::string& settings) :
+JediApplication::JediApplication(const JournalFilter& filter, int history, const std::string& layout) :
   TProgInit(&JediApplication::initStatusLine, &JediApplication::initMenuBar, &TProgram::initDeskTop)
 {
   TRect bounds;
@@ -85,23 +82,6 @@ JediApplication::JediApplication(const JournalFilter& filter, int history, const
     // No layout to start with, a window of the command line filter
     open(filter);
   }
-
-#ifdef USE_UPDATE
-  update.load(settings);
-  automatic = update.due() && update.start();
-
-  if ((!update.chosen) &&
-      (!settings.empty()))
-  {
-    // The first start asks after the windows are up, a user of an older release without the file is asked as well
-    TEvent event;
-
-    event.what            = evCommand;
-    event.message.command = cmJournalUpdateAsk;
-    event.message.infoPtr = nullptr;
-    putEvent(event);
-  }
-#endif
 }
 
 TStatusLine* JediApplication::initStatusLine(TRect bounds)
@@ -230,11 +210,8 @@ TMenuBar* JediApplication::initMenuBar(TRect bounds)
       *new TMenuItem("Shado~w~s...",  cmJournalShadows, kbNoKey) +
       *new TMenuItem("~C~lose",       cmClose,          kbAltF3,   hcNoContext, "Alt-F3") +
     *new TSubMenu("~H~elp", kbAltH) +
-      *new TMenuItem("~K~eys",              cmJournalHelp,   kbF1,      hcNoContext, "F1") +
-#ifdef USE_UPDATE
-      *new TMenuItem("Check for ~u~pdates", cmJournalUpdate, kbNoKey) +
-#endif
-      *new TMenuItem("~A~bout",             cmJournalAbout,  kbNoKey);
+      *new TMenuItem("~K~eys",  cmJournalHelp,  kbF1,    hcNoContext, "F1") +
+      *new TMenuItem("~A~bout", cmJournalAbout, kbNoKey);
 
   return new TMenuBar(bounds, menu);
 }
@@ -387,11 +364,6 @@ void JediApplication::handleEvent(TEvent& event)
           ShowActionText("Command", report);
         }
         break;
-#ifdef USE_UPDATE
-      case cmJournalUpdateAsk: askUpdate();        break;
-      case cmJournalUpdate:    checkUpdate();      break;
-      case cmJournalUpdated:   showUpdate();       break;
-#endif
       default:                                     return;
     }
 
@@ -448,23 +420,6 @@ void JediApplication::idle()
     poll.timeout = std::min(poll.timeout, wait);
   }
 
-#ifdef USE_UPDATE
-  if (update.busy())
-  {
-    // The check goes on between the events, its result comes as a command so that the dialog is not opened from idle()
-    poll.timeout = std::min(poll.timeout, 50);
-
-    if (update.poll())
-    {
-      TEvent event;
-
-      event.what            = evCommand;
-      event.message.command = cmJournalUpdated;
-      event.message.infoPtr = nullptr;
-      putEvent(event);
-    }
-  }
-#endif
 
   if (TakePluginWatchChanges())
   {
@@ -1068,106 +1023,3 @@ void JediApplication::showAbout()
 
   messageBoxRect(bounds, text, mfInformation | mfOKButton);
 }
-
-#ifdef USE_UPDATE
-
-void JediApplication::askUpdate()
-{
-  TRect bounds;
-  ushort answer;
-
-  // Rows of the text and an empty one above the buttons
-  bounds = TRect(0, 0, 54, 12);
-  bounds.move((deskTop->size.x - bounds.b.x) / 2, (deskTop->size.y - bounds.b.y) / 2);
-  answer = messageBoxRect(bounds,
-    "Check for updates on start, once a day?\n\n"
-    "TurboJedi asks GitHub for the latest release and tells about a newer one, nothing is installed.\n\n"
-    "Help \xe2\x86\x92 Check for updates changes it later.",
-    mfConfirmation | mfYesButton | mfNoButton);
-
-  // Asked once: a refusal is kept as well, Esc counts as one; the check begins at once when chosen
-  update.startup = (answer == cmYes);
-  update.save();
-  automatic = update.due() && update.start();
-}
-
-void JediApplication::checkUpdate()
-{
-  if ((!update.busy()) &&
-      (!update.start()))
-  {
-    messageBox("Cannot check for updates: libcurl cannot be set up", mfError | mfOKButton);
-    return;
-  }
-
-  // A check of the start running already tells how it went as this one would
-  automatic = false;
-}
-
-void JediApplication::showUpdate()
-{
-  bool newer;
-  bool moved;
-  std::string key;
-  std::string system;
-  UpdateDialog* dialog;
-  std::vector<std::string> lines;
-
-  // A package knows the distribution it is built for, after an upgrade of the distribution its package for the new one is due
-  system = JediUpdate::system();
-  newer  = update.error.empty() && (JediUpdate::compare(VERSION, update.tag) < 0);
-  moved  = update.error.empty() && (BUILT_FOR[0] != '\0') && (!system.empty()) && (system != BUILT_FOR);
-  key    = update.tag + " " + system;
-
-  if ((automatic) &&
-      (((!newer) && (!moved)) || (key == update.shown)))
-  {
-    // A check on start keeps quiet about a failure, the latest release and what it has told about already
-    automatic = false;
-    update.save();
-    return;
-  }
-
-  if (!update.error.empty())
-  {
-    // No way out to the network is usual for a server
-    update.save();
-    messageBox(mfError | mfOKButton, "Cannot check for updates: %s", update.error.c_str());
-    return;
-  }
-
-  if (newer || moved)
-  {
-    if (newer) lines.push_back("TurboJedi " + update.tag + " is out, this build is " VERSION);
-    if (moved) lines.push_back("The package is built for " BUILT_FOR ", the system is " + system + " now");
-
-    lines.push_back("");
-    lines.push_back("The release and its packages:");
-    lines.push_back("  " JEDI_UPDATE_REPOSITORY "/releases/tag/" + update.tag);
-    lines.push_back("");
-    lines.push_back("Debian, Ubuntu, Fedora, RHEL, Amazon Linux, openSUSE and Arch update with the install script:");
-    lines.push_back("  " JEDI_UPDATE_COMMAND);
-
-    dialog = new UpdateDialog(lines, JEDI_UPDATE_REPOSITORY "/releases/tag/" + update.tag, JEDI_UPDATE_COMMAND, update.startup, deskTop->size.x);
-  }
-  else
-  {
-    // A build after the latest release counts as that release
-    lines.push_back("TurboJedi " VERSION " is up to date,");
-    lines.push_back("the latest release is " + update.tag);
-
-    dialog = new UpdateDialog(lines, std::string(), std::string(), update.startup, deskTop->size.x);
-  }
-
-  deskTop->execView(dialog);
-
-  // What has been seen once is not told about again on start, a manual check tells every time
-  update.startup = dialog->startup();
-  update.shown   = (newer || moved) ? key : update.shown;
-  automatic      = false;
-  update.save();
-
-  TObject::destroy(dialog);
-}
-
-#endif

@@ -31,12 +31,12 @@ its SHA-256, the file is never in the repository. `make prepare` fetches it and 
 offline afterwards. `make install` puts the executable to `/usr/local/bin`, the manual page to `/usr/local/share/man/man1` and the
 plugins to `/usr/local/share/turbojedi`, `PREFIX` and `DESTDIR` move them. Without libgpm the build goes on, with the mouse in terminal emulators only; the mouse
 of the Linux console needs the `gpm` service running.
-libcurl serves Check for updates and the requests of plugins, the SQLite of the system the bases of plugins, the
+libcurl serves the requests of plugins, Check for updates of `070-github.lua` among them, the SQLite of the system the bases of plugins, the
 bookmarks first, and libzip the plugins of an archive. Lua 5.4 or 5.5 is needed, 5.4 taken where both are;
 distributions name its pkg-config module in their own ways, `lua5.4`, `lua54` or `lua`, Fedora 45 has 5.5 alone.
 
-About, `--help` and Check for updates link to the repository on GitHub the clone comes from, its `origin`, so a fork links
-to itself and checks its own releases. A copy without git or a clone of another host has none, `make REPOSITORY=` leaves
+About, `--help` and `turbojedi.repository` of the plugins link to the repository on GitHub the clone comes from, its
+`origin`, so a fork links to itself and `070-github.lua` checks its own releases. A copy without git or a clone of another host has none, `make REPOSITORY=` leaves
 it out on purpose and `make REPOSITORY=https://github.com/owner/name` names another one.
 
 ## Debian package

@@ -231,11 +231,11 @@ It is opened on the next start unless a layout or filter options are given.
 .I $XDG_CONFIG_HOME/turbojedi/screen.conf
 Shadows of the windows chosen in Window, Shadows: \fBshadows=off\fR, \fBlight\fR, \fBmedium\fR or \fBdark\fR.
 .TP
-.I $XDG_CONFIG_HOME/turbojedi/update.conf
-The choice of the check for updates on start and the last answer: \fBstartup=yes\fR or \fBno\fR, \fBchecked=\fR and
-\fBshown=\fR. Under
+.I $XDG_CONFIG_HOME/turbojedi/github.conf
+The choices of the plugin \fB070-github.lua\fR: \fBupdates=yes\fR or \fBno\fR, \fBannouncements=yes\fR or \fBno\fR;
+the time of its last check and what it has told about are in \fI$XDG_STATE_HOME/turbojedi/github.conf\fR. Under
 .BR sudo (8)
-this file and \fIscreen.conf\fR are the ones of the user of sudo, read and written as that user.
+these files and \fIscreen.conf\fR are the ones of the user of sudo, read and written as that user.
 .TP
 .I $XDG_CONFIG_HOME/turbojedi/allow.conf, /etc/turbojedi/allow.d/*.conf
 Users answered on D-Bus besides the own one and root, a block each: \fBuser=\fR a name or a UID, or \fBgroup=\fR a

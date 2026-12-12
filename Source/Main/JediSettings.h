@@ -10,7 +10,7 @@
 
 #include <string>
 
-// Files TurboJedi writes by itself, update.conf and screen.conf and the ones of settings() of the plugins: run by sudo,
+// Files TurboJedi writes by itself, screen.conf and the ones of settings() of the plugins: run by sudo,
 // they are the ones of the user of sudo, read and written as that user, so that root and the user see one choice and the
 // files stay theirs
 

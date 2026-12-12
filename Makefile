@@ -43,15 +43,16 @@ endif
 VERSION := $(if $(wildcard .git),$(shell git describe --tags --always --dirty 2>/dev/null))
 VERSION := $(or $(VERSION),$(shell grep -v '^\$$Format' VERSION 2>/dev/null),unknown)
 
-# Address of the repository of the project, told by the origin of the clone on GitHub, the only host whose releases and files
-# Check for updates knows: About, --help and the check link there, so a fork links to itself. A copy without git or a clone
-# of another host has none, nor the links and the check; REPOSITORY= leaves it out on purpose, REPOSITORY=<address> names another one
+# Address of the repository of the project, told by the origin of the clone on GitHub, the only host whose releases and
+# announcements the plugin of GitHub knows: About, --help and turbojedi.repository of the plugins take it, so a fork links to
+# itself. A copy without git or a clone of another host has none, nor the links and the checks; REPOSITORY= leaves it out on
+# purpose, REPOSITORY=<address> names another one
 ifeq ($(origin REPOSITORY), undefined)
 	REPOSITORY := $(if $(wildcard .git),$(shell git remote get-url origin 2>/dev/null | sed -n -E -e 's,/$$,,' -e 's,\.git$$,,' -e 's,^(https://([^@/]+@)?|ssh://git@|git@)github\.com[:/]([^/]+/[^/]+)$$,https://github.com/\3,p'))
 endif
 
 # Distribution a package is built for, the way the names of the packages and install.sh tell it: debian-13, ubuntu-24.04,
-# fc44, el9, amzn2023, tumbleweed, leap16 or arch; a build of its own has none
+# fc44, el9, amzn2023, tumbleweed, leap16 or arch; a build of its own has none. turbojedi.target of the plugins
 TARGET := $(TURBOJEDI_TARGET)
 
 # Versions of Debian start with a digit and keep - for the revision: v0.1-3-gabcdef becomes 0.1+3+gabcdef
@@ -166,12 +167,6 @@ OBJECTS := \
 	$(SOURCE)/Service/ServiceMethod.o \
 	$(SOURCE)/Script/ActionDialogs.o
 
-# The repository lets the Help menu check for a newer release, without it the item is left out
-ifneq ($(REPOSITORY), )
-	OBJECTS += $(SOURCE)/Main/JediUpdate.o $(SOURCE)/Main/UpdateDialog.o
-	FLAGS   += -DUSE_UPDATE
-endif
-
 # JSON for the plugins, require('cjson') of every one of them whatever the distribution has: lua-cjson of OpenResty,
 # built with TurboJedi for its Lua
 OBJECTS += $(LUACJSON)/lua_cjson.o $(LUACJSON)/strbuf.o $(LUACJSON)/fpconv.o
@@ -220,7 +215,6 @@ $(SOURCE)/Main/Version.h: FORCE
 VERSIONED := \
 	$(SOURCE)/Main/TurboJedi.o \
 	$(SOURCE)/Main/JediApplication.o \
-	$(SOURCE)/Main/JediUpdate.o \
 	$(SOURCE)/Script/JediFetch.o \
 	$(SOURCE)/Script/JediScript.o \
 	$(SOURCE)/Script/ScriptLoader.o \

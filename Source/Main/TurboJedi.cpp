@@ -38,7 +38,6 @@
 #define CONFIG_FOLDER    "/.config"       // Of the home, by XDG without XDG_CONFIG_HOME
 #define DATA_FOLDER      "/.local/share"  // Without XDG_DATA_HOME, the bookmarks of the user
 #define STATE_FOLDER     "/.local/state"  // Without XDG_STATE_HOME, the last layout
-#define UPDATE_SETTINGS  "update.conf"
 #define SCREEN_SETTINGS  "screen.conf"
 #define CLIPBOARD_FILE   "clipboard.conf"
 #define ALLOW_SETTINGS   "allow.conf"
@@ -269,7 +268,6 @@ int main(int count, char* const* arguments)
   std::string kept;
   std::string last;
   std::string screen;
-  std::string update;
   bool chosen;
   uid_t runner;
   std::string error;
@@ -500,7 +498,6 @@ int main(int count, char* const* arguments)
   // What TurboJedi and its plugins write by themselves is of the user of sudo, root asks nothing that user has answered
   // already; known before the plugins load, settings() of theirs reads it then
   if (GetSudoPath(CONFIG_FOLDER, SCREEN_SETTINGS, runner, screen) &&
-      GetSudoPath(CONFIG_FOLDER, UPDATE_SETTINGS, runner, update) &&
       GetSudoPath(CONFIG_FOLDER, "", runner, path) &&
       GetSudoPath(DATA_FOLDER, "", runner, data) &&
       GetSudoPath(STATE_FOLDER, "", runner, kept))
@@ -511,7 +508,6 @@ int main(int count, char* const* arguments)
   else
   {
     screen = GetConfigPath(SCREEN_SETTINGS);
-    update = GetConfigPath(UPDATE_SETTINGS);
     SetSettingsDirectory(GetConfigPath(""),
       GetHomePath("XDG_DATA_HOME", DATA_FOLDER, "", false),
       GetHomePath("XDG_STATE_HOME", STATE_FOLDER, "", false));
@@ -523,7 +519,7 @@ int main(int count, char* const* arguments)
   // Shadows of the windows are the user's, whatever layout or command line comes
   LoadJediShadow(screen);
 
-  application = new JediApplication(filter, history, layout, update);
+  application = new JediApplication(filter, history, layout);
 
   // The programming interface on the system bus, for agents through turbojedi-mcp.py; without the bus or its policy none
   OpenService(GetConfigPath(ALLOW_SETTINGS), problems);

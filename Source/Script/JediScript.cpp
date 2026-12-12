@@ -464,10 +464,16 @@ void LoadPlugins(const std::string& directory, std::vector<std::string>& errors)
   lua_pushcfunction(state, PrintConsole);
   lua_setglobal(state, "print");
 
-  // turbojedi.version as git tells it: v0.15, v0.15-3-gabcdef of a build after it, or unknown
+  // turbojedi.version as git tells it: v0.15, v0.15-3-gabcdef of a build after it, or unknown; turbojedi.target the
+  // distribution a package is built for, debian-13 for one, empty for a build of its own, and turbojedi.repository the
+  // address on GitHub the build comes from, empty for a copy without git or a clone of another host
   luaL_newlib(state, functions);
   lua_pushliteral(state, VERSION);
   lua_setfield(state, -2, "version");
+  lua_pushliteral(state, BUILT_FOR);
+  lua_setfield(state, -2, "target");
+  lua_pushliteral(state, REPOSITORY);
+  lua_setfield(state, -2, "repository");
   lua_setglobal(state, "turbojedi");
 
   lua_newtable(state);
