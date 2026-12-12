@@ -411,8 +411,9 @@ local CHOICES = { 'Updates', 'Announcements' }
 local function ask(first)
   local initial = { }
 
-  if choice.updates ~= 'no' then initial[#initial + 1] = 1 end
-  if choice.announcements ~= 'no' then initial[#initial + 1] = 2 end
+  -- Only what has been chosen is ticked, nothing on the first start: both are asked for, never assumed
+  if choice.updates == 'yes' then initial[#initial + 1] = 1 end
+  if choice.announcements == 'yes' then initial[#initial + 1] = 2 end
 
   local _, ticked = turbojedi.choose('Check GitHub once a day for', CHOICES, initial, { multiple = true })
   local chosen    = { }
