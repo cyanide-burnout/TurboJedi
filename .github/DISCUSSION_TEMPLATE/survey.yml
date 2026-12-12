@@ -110,6 +110,7 @@ body:
         - The list of applications of Turbo Vision
         - A colleague
         - Hugging Face
+        - An online catalog of MCP servers or AI tools
         - Other
   - type: textarea
     id: wishes
