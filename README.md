@@ -33,7 +33,7 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
 
 ![Three windows: the whole journal following, its warnings and errors paused with marked lines and 7 entries come meanwhile, and their timeline in Braille dots; the Plugins menu open with the items of Arrakis, Watches and Console](screenshot.png)
 
-How do you use TurboJedi? A click in each of [the polls](https://github.com/cyanide-burnout/TurboJedi/discussions/6)
+How do you use TurboJedi? A few clicks in [the polls](https://github.com/cyanide-burnout/TurboJedi/discussions/6)
 tell what to work on next.
 
 ## Features
