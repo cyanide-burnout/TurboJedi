@@ -247,11 +247,15 @@ the build comes from, once a day while TurboJedi is open and only what you have 
 
 - **updates**: the latest release, told about when it is newer than this build, or when the package is built for another
   distribution than the system has become after an upgrade;
-- **announcements**: the discussions of Announcements, which only the authors of TurboJedi start: a release, a survey,
-  the plans. Every new one is told about, the first check only about the ones of the last 30 days.
+- **announcements**: the open discussions of Announcements, which only the authors of TurboJedi start: a release, a
+  survey, the plans. They come from the API of GitHub, which tells a closed one and answers an address without a token
+  60 times an hour; a check asks it once.
 
-Either goes as a line to the watch GitHub, F12, and brings the list of watches up with a bell and a notification of the
-terminal. Enter on the line copies the address, or the command of the install script for a release. Check for updates
+Each is a line of the watch GitHub, F12, there as long as it holds: the release until it is installed, an announcement
+until it is closed. A new one brings the list of watches up with a bell and a notification of the terminal, the first
+check only for the announcements of the last 30 days; the next start puts the lines back from what the last check has
+found, read, without going to GitHub. Enter on a line copies the address, or the command of the install script for a
+release. Check for updates
 and Check for announcements of the Plugins menu ask at once and answer in a dialog, whatever has been chosen; Settings...
 of github there asks both questions again. A check of the day that has failed tells why in the console, Plugins →
 Console.
