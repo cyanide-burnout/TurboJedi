@@ -256,13 +256,12 @@ Each is a line of the watch GitHub, F12, there as long as it holds: the release 
 until it is closed. A new one brings the list of watches up with a bell and a notification of the terminal, the first
 check only for the announcements of the last 30 days; the next start puts the lines back from what the last check has
 found, read, without going to GitHub. Enter on a line copies the address, or the command of the install script for a
-release. Check for updates
-and Check for announcements of the Plugins menu ask at once and answer in a dialog, whatever has been chosen; Settings...
-of github there asks both questions again. A check of the day that has failed tells why in the console, Plugins →
+release. Check for updates and Check for announcements of the Plugins menu ask at once and answer in a dialog,
+whatever has been chosen; Settings... of github there asks again what to check. A check of the day that has failed tells why in the console, Plugins →
 Console.
 
-The first start asks about each once, Yes or No; the choice of the check on start of TurboJedi 0.23.1 and before is
-kept, only the announcements are asked about then. The choices are in `$XDG_CONFIG_HOME/turbojedi/github.conf`, the
+The first start asks once what to check once a day: Nothing, Only updates, Only announcements or Updates and
+announcements, Esc is Nothing; the list starts on the choice of the check on start of TurboJedi 0.23.1 and before. The choices are in `$XDG_CONFIG_HOME/turbojedi/github.conf`, the
 time of the last check and what has been told in `$XDG_STATE_HOME/turbojedi/github.conf`. Under `sudo` they are the
 files of your home, written as you, so root asks nothing you have answered already. Without the plugin nothing is asked and
 nothing is checked: a link of `github.lua` to `/dev/null` among the plugins of the user leaves it out, see

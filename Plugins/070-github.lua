@@ -404,21 +404,19 @@ end
 -- Choices
 
 -- Both questions from the menu, the one not answered yet on start
-local function ask(updates, announcements)
-  if updates then
-    choice.updates = turbojedi.confirm(
-      'Check for updates once a day?\n\n' ..
-      'TurboJedi asks GitHub for the latest release and tells about a newer one in the watch GitHub, nothing is installed.\n\n' ..
-      'Settings... of github in the Plugins menu changes it later.') and 'yes' or 'no'
-  end
+-- What to check once a day, one list for both; Esc on the first start is Nothing, from the menu it leaves the choice
+local CHOICES = { 'Nothing', 'Only updates', 'Only announcements', 'Updates and announcements' }
 
-  if announcements then
-    choice.announcements = turbojedi.confirm(
-      'Show the announcements of the project, once a day?\n\n' ..
-      'TurboJedi reads the Announcements of its discussions on GitHub, which only its authors write, and keeps the open ' ..
-      'ones in the watch GitHub: a release, a survey, the plans.\n\n' ..
-      'Settings... of github in the Plugins menu changes it later.') and 'yes' or 'no'
-  end
+local function ask(first)
+  local updates       = choice.updates ~= 'no'
+  local announcements = choice.announcements ~= 'no'
+  local _, index      = turbojedi.choose('Check GitHub once a day for', CHOICES, (updates and 2 or 1) + (announcements and 2 or 0))
+
+  if (not index) and (not first) then return end
+
+  index                = (index or 1) - 1
+  choice.updates       = ((index % 2) == 1) and 'yes' or 'no'
+  choice.announcements = (index >= 2) and 'yes' or 'no'
 
   -- A choice just made is checked at once, whenever the last check has been
   write(choice)
@@ -433,11 +431,11 @@ local function choose()
 
   choice = read(FILE)
   state  = read(FILE, { state = true })
-  ask(true, true)
+  ask(false)
 end
 
--- The first start asks once the windows are up; the choice of the check on start of TurboJedi 0.23.1 and before is kept,
--- only the announcements are asked about then
+-- The first start asks once the windows are up; the choice of the check on start of TurboJedi 0.23.1 and before is
+-- where the list starts then
 local function start()
   choice = read(FILE)
   state  = read(FILE, { state = true })
@@ -459,7 +457,7 @@ local function start()
     write(state, { state = true })
   end
 
-  ask(not choice.updates, not choice.announcements)
+  ask(true)
 end
 
 -- The Plugins menu: asked at once, whatever has been chosen, the answer in a dialog and its lines in the watch
