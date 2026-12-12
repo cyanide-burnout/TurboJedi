@@ -15,8 +15,8 @@ the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases).
   [Check for updates](Documentation/USAGE.md#check-for-updates)
 - Plugins: `turbojedi.target`, the distribution a package is built for, and `turbojedi.repository`, the address on
   GitHub the build comes from
-- A survey of how TurboJedi is used, a few ticks in the
-  [Discussions](https://github.com/cyanide-burnout/TurboJedi/discussions/new?category=survey) of the project
+- A survey of how TurboJedi is used, the
+  [polls](https://github.com/cyanide-burnout/TurboJedi/discussions/6) in the Discussions of the project
 
 ## 0.23.1 — 2026-12-11
 
