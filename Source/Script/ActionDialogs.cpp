@@ -28,6 +28,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <numeric>
 
 #define INPUT_LENGTH   4096  // Bytes of a line to edit
 #define cmActionPopup  1400  // The first item of a menu of popup(), one per item
@@ -407,8 +408,11 @@ void ButtonDialog::handleEvent(TEvent& event)
 
 int AskActionButton(const char* title, const std::string& text, const std::vector<std::string>& buttons)
 {
+  int gap;
   int left;
+  int room;
   int total;
+  int count;
   ushort result;
   TRect bounds;
   ButtonDialog* dialog;
@@ -418,18 +422,36 @@ int AskActionButton(const char* title, const std::string& text, const std::vecto
   std::vector<std::string> lines;
 
   // The buttons in a row under the text, Close the last one, two columns between them
-  total = 10;
-
   for (const std::string& label : buttons)
   {
     widths.push_back(std::max(10, cstrlen(label.c_str()) + 4));
-    total += widths.back() + 2;
   }
+
+  widths.push_back(10);
+  count = widths.size();
+  gap   = 2;
+  total = std::accumulate(widths.begin(), widths.end(), 0) + (gap * (count - 1));
 
   lines  = Split(text);
   bounds = Measure(lines, std::min(total + 4, TProgram::deskTop->getExtent().b.x - 4), 7);
+  room   = bounds.b.x - 4;
+
+  if (total > room)
+  {
+    // A terminal too narrow for the row: one column between the buttons, then the buttons share the width, their
+    // titles cut
+    gap   = 1;
+    total = std::accumulate(widths.begin(), widths.end(), 0) + (gap * (count - 1));
+
+    if (total > room)
+    {
+      widths.assign(count, std::max(4, (room - (gap * (count - 1))) / count));
+      total = (widths.front() * count) + (gap * (count - 1));
+    }
+  }
+
   dialog = new ButtonDialog(bounds, title, buttons.size());
-  left   = std::max(1, (bounds.b.x - total) / 2);
+  left   = std::max(2, (bounds.b.x - total) / 2);
   first  = nullptr;
 
   dialog->options |= ofCentered;
@@ -439,7 +461,7 @@ int AskActionButton(const char* title, const std::string& text, const std::vecto
   {
     // The first one is the default one, Enter presses it
     dialog->insert(button = new TButton(TRect(left, bounds.b.y - 3, left + widths[index], bounds.b.y - 1), buttons[index].c_str(), cmActionButton + index, (index == 0) ? bfDefault : bfNormal));
-    left += widths[index] + 2;
+    left += widths[index] + gap;
 
     if (index == 0)
     {
@@ -447,13 +469,13 @@ int AskActionButton(const char* title, const std::string& text, const std::vecto
     }
   }
 
-  dialog->insert(button = new TButton(TRect(left, bounds.b.y - 3, left + 10, bounds.b.y - 1), "C~l~ose", cmCancel, buttons.empty() ? bfDefault : bfNormal));
+  dialog->insert(button = new TButton(TRect(left, bounds.b.y - 3, left + widths.back(), bounds.b.y - 1), "C~l~ose", cmCancel, buttons.empty() ? bfDefault : bfNormal));
   ((first != nullptr) ? first : button)->select();
 
   result = TProgram::deskTop->execView(dialog);
   TObject::destroy(dialog);
 
-  return ((result >= cmActionButton) && (result < (cmActionButton + buttons.size()))) ? (result - cmActionButton) : -1;
+  return ((result >= cmActionButton) && (result < (cmActionButton + (int)buttons.size()))) ? (result - cmActionButton) : -1;
 }
 
 void ShowActionText(const char* title, const std::string& text)
