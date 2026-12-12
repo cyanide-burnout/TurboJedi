@@ -1,0 +1,117 @@
+title: "Survey: "
+labels: ["survey"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A few questions on how you use TurboJedi, to know what to work on next. Tick what holds for you; every question
+        but the first may be left empty. The answer is public, under your account.
+  - type: dropdown
+    id: usage
+    attributes:
+      label: TurboJedi
+      options:
+        - I use it
+        - I am going to try it
+        - I have tried it and stopped
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Who you are
+      options:
+        - DevOps or SRE
+        - System administrator
+        - Developer
+        - Home lab
+        - Other
+  - type: checkboxes
+    id: place
+    attributes:
+      label: Where it runs
+      options:
+        - label: Servers in production
+        - label: My own workstation
+        - label: Over SSH
+        - label: Inside tmux
+  - type: dropdown
+    id: machines
+    attributes:
+      label: How many machines
+      options:
+        - "1"
+        - 2 to 10
+        - 11 to 100
+        - More than 100
+  - type: checkboxes
+    id: distribution
+    attributes:
+      label: Distribution
+      options:
+        - label: Ubuntu
+        - label: Debian
+        - label: Fedora
+        - label: Enterprise Linux (RHEL, Rocky, Alma, Oracle)
+        - label: Arch
+        - label: openSUSE
+        - label: Another one
+  - type: dropdown
+    id: installation
+    attributes:
+      label: How it is installed
+      options:
+        - A package of a release
+        - install.sh
+        - Built from the sources
+  - type: checkboxes
+    id: mcp
+    attributes:
+      label: MCP of TurboJedi
+      options:
+        - label: I use it with a cloud model of Anthropic
+        - label: I use it with a cloud model of OpenAI
+        - label: I use it with a cloud model of another maker
+        - label: I use it with a local model
+  - type: checkboxes
+    id: client
+    attributes:
+      label: The agent that connects to MCP
+      options:
+        - label: Claude Code
+        - label: Codex
+        - label: Cursor
+        - label: Another one
+  - type: checkboxes
+    id: arrakis
+    attributes:
+      label: Arrakis
+      options:
+        - label: I use it with ChatGPT of my plan
+        - label: I use it with the API platform of a cloud provider
+        - label: I use it with a local model
+        - label: I use it with the Arrakis model of Dmitry Teplitsky
+  - type: checkboxes
+    id: features
+    attributes:
+      label: Plugins and the rest
+      options:
+        - label: I write my own plugins
+        - label: I use Bookmarks
+        - label: I use the plugins of systemd, network, core dumps or fail2ban
+        - label: I call TurboJedi over D-Bus from my own scripts
+  - type: dropdown
+    id: source
+    attributes:
+      label: How you have learned about TurboJedi
+      options:
+        - Habr
+        - GitHub
+        - The list of applications of Turbo Vision
+        - A colleague
+        - Hugging Face
+        - Other
+  - type: textarea
+    id: wishes
+    attributes:
+      label: What is missing, which plugin you would like
