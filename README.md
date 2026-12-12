@@ -93,7 +93,7 @@ tell what to work on next.
 - Layouts: all windows with their filters, columns and places, saved to and opened from INI files;
   the last one comes back on the next start
 - A newer release and the announcements of the project in the watch GitHub, once a day when you say so, Check for
-  updates in the Plugins menu; only `070-github.lua` goes to the network for it, TurboJedi itself never does
+  updates and Check for announcements in the Plugins menu; only `070-github.lua` goes to the network for it, TurboJedi itself never does
 
 ## Installation
 

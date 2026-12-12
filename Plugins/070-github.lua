@@ -188,7 +188,8 @@ local function copy(link, command)
   if index == 2 then turbojedi.copy(command) end
 end
 
-local function tell(text, link, command)
+-- A new release or announcement brings the list of watches up with a bell, unless a dialog tells it already
+local function tell(text, link, command, raise)
   if told[text .. '\n' .. link] then return end
   told[text .. '\n' .. link] = true
 
@@ -197,7 +198,7 @@ local function tell(text, link, command)
   end
 
   watch:status(text:match('^[^\n]*'))
-  watch:add(text .. '\n' .. link, nil, { action = function() copy(link, command) end })
+  watch:add(text .. '\n' .. link, nil, { action = function() copy(link, command) end, raise = raise })
 end
 
 -- The release: newer than this build, or of the same release for the distribution the system has become after an upgrade
@@ -217,7 +218,7 @@ local function judge(tag)
   return lines, tag .. ' ' .. (current or '')
 end
 
-local function announce(body)
+local function announce(body, quiet)
   local first = state.announced == nil
   local last  = tonumber(state.announced) or 0
   local list  = { }
@@ -233,7 +234,7 @@ local function announce(body)
   table.sort(list, function(one, other) return one.number < other.number end)
 
   for _, item in ipairs(list) do
-    tell('Announcement: ' .. item.entry.title, item.entry.link)
+    tell('Announcement: ' .. item.entry.title, item.entry.link, nil, not quiet)
     last = math.max(last, item.number)
   end
 
@@ -244,6 +245,7 @@ local function announce(body)
 
   state.announced = tostring(last)
   write(state, { state = true })
+  return list
 end
 
 local function release(body)
@@ -251,27 +253,30 @@ local function release(body)
   if not tag then return end
   local lines, key = judge(tag)
   if (#lines == 0) or (key == state.shown) then return end
-  tell(table.concat(lines, '\n'), REPOSITORY .. '/releases/tag/' .. tag, COMMAND)
+  tell(table.concat(lines, '\n'), REPOSITORY .. '/releases/tag/' .. tag, COMMAND, true)
   state.shown = key
   write(state, { state = true })
 end
 
--- The check of the day, the answers come later and a failure keeps quiet: no way out is usual for a server
+-- The check of the day, the answers come later; a failure keeps quiet but for a line of the console, no way out is usual
+-- for a server
 
 -- A feed of the repository to a function, counted while on the way; a request that has not begun is never answered, it
 -- is not counted either, or no check would come until TurboJedi is started again
 local function request(path, take)
   local done = false
 
-  local function finish(code, body)
+  local function finish(code, body, more)
     if done then return end
     done    = true
     pending = pending - 1
-    if code == 200 then take(body) end
+    if code == 200 then return take(body) end
+    turbojedi.log(path .. ': ' .. (code and ('GitHub has answered with HTTP ' .. code) or (tostring(body) .. ', ' .. tostring(more))))
   end
 
   pending = pending + 1
-  if not turbojedi.fetch({ url = REPOSITORY .. path, timeout = TIMEOUT }, finish) then finish() end
+  local handle, how, why = turbojedi.fetch({ url = REPOSITORY .. path, timeout = TIMEOUT }, finish)
+  if not handle then finish(nil, how, why) end
 end
 
 local function check(force)
@@ -302,7 +307,7 @@ local function ask(updates, announcements)
     choice.updates = turbojedi.confirm(
       'Check for updates once a day?\n\n' ..
       'TurboJedi asks GitHub for the latest release and tells about a newer one in the watch GitHub, nothing is installed.\n\n' ..
-      'Plugins \u{2192} GitHub \u{2192} Settings changes it later.') and 'yes' or 'no'
+      'Plugins \u{2192} GitHub settings changes it later.') and 'yes' or 'no'
   end
 
   if announcements then
@@ -310,7 +315,7 @@ local function ask(updates, announcements)
       'Show the announcements of the project, once a day?\n\n' ..
       'TurboJedi reads the Announcements of its discussions on GitHub, which only its authors write, and tells about a new ' ..
       'one in the watch GitHub: a release, a survey, the plans.\n\n' ..
-      'Plugins \u{2192} GitHub \u{2192} Settings changes it later.') and 'yes' or 'no'
+      'Plugins \u{2192} GitHub settings changes it later.') and 'yes' or 'no'
   end
 
   -- A choice just made is checked at once, whenever the last check has been
@@ -384,8 +389,40 @@ local function update()
     '\n\nEnter on its line in the watch GitHub copies either of them.', 'GitHub')
 end
 
-turbojedi.on('menu', { 'GitHub', 'Check for ~u~pdates' }, update)
-turbojedi.on('menu', { 'GitHub', '~S~ettings...' }, choose)
+-- The announcements at once, whatever has been chosen: the new ones go to the watch as on a check of the day, the
+-- latest one is told when there is nothing new
+local function listen()
+  local code, body, more = turbojedi.fetch({ url = REPOSITORY .. '/discussions/categories/announcements.atom', timeout = TIMEOUT })
+
+  if not code then
+    return turbojedi.message('Cannot check for announcements: ' .. tostring(more or body), 'GitHub')
+  end
+
+  if code ~= 200 then
+    return turbojedi.message('Cannot check for announcements: GitHub has answered with HTTP ' .. code, 'GitHub')
+  end
+
+  state = read(FILE, { state = true })
+
+  local list = announce(body, true)
+  local feed = entries(body)
+  local text = { }
+
+  if #list > 0 then
+    text[1] = (#list == 1) and 'A new announcement, in the watch GitHub:' or (#list .. ' new announcements, in the watch GitHub:')
+    for _, item in ipairs(list) do text[#text + 1] = '\n' .. item.entry.title .. '\n  ' .. item.entry.link end
+  elseif #feed > 0 then
+    text[1] = 'Nothing new, the latest announcement is\n\n' .. feed[1].title .. '\n  ' .. feed[1].link
+  else
+    text[1] = 'There are no announcements yet'
+  end
+
+  turbojedi.message(table.concat(text, '\n'), 'GitHub')
+end
+
+turbojedi.on('menu', 'Check for ~u~pdates', update)
+turbojedi.on('menu', 'Check for ~a~nnouncements', listen)
+turbojedi.on('menu', 'GitHub ~s~ettings...', choose)
 
 turbojedi.timeout(1000, start)
 turbojedi.timeout(HOUR, true, check)
