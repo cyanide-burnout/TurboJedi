@@ -27,6 +27,7 @@ local KEYS    = { 'updates', 'announcements', 'checked', 'shown', 'latest', 'ann
 local RELEASES      = { url = REPOSITORY .. '/releases.atom', timeout = TIMEOUT }
 local ANNOUNCEMENTS = { url = REPOSITORY:gsub('^https://github%.com/', 'https://api.github.com/repos/') .. '/discussions?per_page=100',
                         headers = { Accept = 'application/vnd.github+json', ['X-GitHub-Api-Version'] = '2022-11-28' }, timeout = TIMEOUT }
+local FEED          = { url = REPOSITORY .. '/discussions/categories/announcements.atom', timeout = TIMEOUT }
 
 local choice  -- updates and announcements, yes or no, of the settings
 local state   -- checked, the time of the last check; shown, the release and the system raised for; latest, the tag of the
@@ -180,6 +181,39 @@ local function gather(body)
   return list
 end
 
+-- The feed of Atom of Announcements instead, when the API has not answered or GitHub has changed it: the documented
+-- interface of Discussions is the one of GraphQL, which wants a token. The feed does not tell a closed one, all of
+-- them are taken for open
+
+local ENTITIES = { amp = '&', lt = '<', gt = '>', quot = '"', apos = "'" }
+
+local function unescape(text)
+  local function decode(code, base)
+    local number = tonumber(code, base)
+    return (number and (number < 0x110000)) and utf8.char(number) or ''
+  end
+
+  text = text:gsub('&#[xX](%x+);', function(code) return decode(code, 16) end)
+  text = text:gsub('&#(%d+);', function(code) return decode(code, 10) end)
+  text = text:gsub('&(%a+);', function(name) return ENTITIES[name] end)
+  return clean(text)
+end
+
+local function scan(body)
+  local list = { }
+
+  for entry in (body or ''):gmatch('<entry>(.-)</entry>') do
+    local link   = unescape(entry:match('<link[^>]-href="([^"]*)"') or '')
+    local number = math.tointeger(tonumber(link:match('/discussions/(%d+)$')))
+    if number then
+      list[#list + 1] = { number = number, title = unescape(entry:match('<title[^>]*>(.-)</title>') or ''), link = link, created = entry:match('<published>([^<]*)') }
+    end
+  end
+
+  table.sort(list, function(one, other) return one.number < other.number end)
+  return list
+end
+
 -- Seconds since the epoch of a time of GitHub, which is UTC; a day off by the zone does not matter for FRESH
 local function age(created)
   local year, month, day = tostring(created or ''):match('^(%d+)-(%d+)-(%d+)')
@@ -257,23 +291,34 @@ local function offer(body)
 end
 
 -- Every open announcement a line, the new ones raised: three new ones are three lines, the number of the newest is kept
--- after them; one closed meanwhile leaves the watch. The first check raises only the ones of the last FRESH
-local function announce(list, how)
+-- after them; one closed meanwhile leaves the watch. The first check raises only the ones of the last FRESH. A list of
+-- the feed tells no closed one and only the latest: its new ones are added, nothing leaves, the next answer of the API
+-- puts the watch right
+local function announce(list, how, feed)
   local first = state.announced == nil
   local last  = tonumber(state.announced) or 0
+  local kept  = cjson.decode(state.open or '')
   local open  = { }
   local news  = { }
 
   for _, item in ipairs(list) do
     local new = (item.number > last) and ((not first) or (age(item.created) <= FRESH))
-    open['announcement ' .. item.number] = true
-    show('announcement ' .. item.number, 'Announcement: ' .. item.title, item.link, nil, new and how or 'quiet')
+    if (not feed) or new then
+      open['announcement ' .. item.number] = true
+      show('announcement ' .. item.number, 'Announcement: ' .. item.title, item.link, nil, new and how or 'quiet')
+    end
     if new then news[#news + 1] = item end
     last = math.max(last, item.number)
   end
 
-  for key in pairs(lines) do
-    if key:match('^announcement ') and (not open[key]) then drop(key) end
+  if feed then
+    -- The open ones known before and the new ones of the feed
+    list = (type(kept) == 'table') and kept or { }
+    for _, item in ipairs(news) do list[#list + 1] = item end
+  else
+    for key in pairs(lines) do
+      if key:match('^announcement ') and (not open[key]) then drop(key) end
+    end
   end
 
   state.announced = tostring(last)
@@ -306,7 +351,7 @@ end
 
 -- A request to a function, counted while on the way; a request that has not begun is never answered, it is not counted
 -- either, or no check would come until TurboJedi is started again
-local function request(query, take)
+local function request(query, take, fail)
   local done = false
 
   local function finish(code, body, more)
@@ -315,6 +360,7 @@ local function request(query, take)
     pending = pending - 1
     if code == 200 then return take(body) end
     turbojedi.log(query.url .. ': ' .. (code and ('GitHub has answered with HTTP ' .. code) or (tostring(body) .. ', ' .. tostring(more))))
+    if fail then fail() end
   end
 
   pending = pending + 1
@@ -341,10 +387,17 @@ local function check(force)
   if choice.updates == 'yes' then request(RELEASES, offer) end
 
   if choice.announcements == 'yes' then
+    local function fall()
+      turbojedi.log('the announcements come from the feed, which does not tell a closed one')
+      request(FEED, function(body) announce(scan(body), 'raise', true) end)
+    end
+
     request(ANNOUNCEMENTS, function(body)
       local list = gather(body)
-      if list then announce(list, 'raise') else turbojedi.log('the announcements of GitHub cannot be read') end
-    end)
+      if list then return announce(list, 'raise') end
+      turbojedi.log(ANNOUNCEMENTS.url .. ': the answer cannot be read')
+      fall()
+    end, fall)
   end
 end
 
@@ -445,6 +498,15 @@ end
 local function listen()
   local code, body, more = turbojedi.fetch(ANNOUNCEMENTS)
   local list = (code == 200) and gather(body)
+  local note = ''
+
+  if not list then
+    -- The feed instead, which does not tell a closed one
+    turbojedi.log(ANNOUNCEMENTS.url .. ': ' .. (code and ('GitHub has answered with HTTP ' .. code) or (tostring(body) .. ', ' .. tostring(more))))
+    code, body, more = turbojedi.fetch(FEED)
+    list = (code == 200) and scan(body)
+    note = '\n\nThe API of GitHub has not answered, the feed has: closed announcements may be among them.'
+  end
 
   if not code then
     return turbojedi.message('Cannot check for announcements: ' .. tostring(more or body), 'GitHub')
@@ -456,7 +518,7 @@ local function listen()
 
   state = read(FILE, { state = true })
 
-  local news = announce(list)
+  local news = announce(list, nil, note ~= '')
   local text = { }
 
   if #news > 0 then
@@ -469,7 +531,7 @@ local function listen()
     text[1] = 'There are no open announcements'
   end
 
-  turbojedi.message(table.concat(text, '\n'), 'GitHub')
+  turbojedi.message(table.concat(text, '\n') .. note, 'GitHub')
 end
 
 turbojedi.on('menu', 'Check for ~u~pdates', update)

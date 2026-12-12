@@ -249,7 +249,8 @@ the build comes from, once a day while TurboJedi is open and only what you have 
   distribution than the system has become after an upgrade;
 - **announcements**: the open discussions of Announcements, which only the authors of TurboJedi start: a release, a
   survey, the plans. They come from the API of GitHub, which tells a closed one and answers an address without a token
-  60 times an hour; a check asks it once.
+  60 times an hour; a check asks it once. When it does not answer, the feed of Atom of Announcements does, which tells
+  no closed one: its new ones are added and nothing leaves until the API answers again.
 
 Each is a line of the watch GitHub, F12, there as long as it holds: the release until it is installed, an announcement
 until it is closed. A new one brings the list of watches up with a bell and a notification of the terminal, the first
