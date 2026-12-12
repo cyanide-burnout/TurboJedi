@@ -3,6 +3,13 @@
 Every release has a theme of its own, the patch releases after it finish the same one. Packages of every release are on
 the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases).
 
+## 0.23.3 — 2026-12-12
+
+- The plugin of GitHub asks once what to check once a day, Updates and Announcements, each with a mark, none ticked
+  until you tick it; Settings... in the Plugins menu shows the same list, Esc there leaves the choice as it is
+- Plugins: `choose()` ticks several items with `{ multiple = true }`, Space or a double click on one, Enter for OK;
+  it gives the items ticked and their indexes. See [LUA.md](Documentation/LUA.md)
+
 ## 0.23.2 — 2026-12-12
 
 - Check for updates is the plugin `070-github.lua` of the package now, TurboJedi itself never goes to the network: a
