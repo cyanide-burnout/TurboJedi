@@ -33,6 +33,9 @@ Built on [magiblot/tvision](https://github.com/magiblot/tvision), libsystemd, PC
 
 ![Three windows: the whole journal following, its warnings and errors paused with marked lines and 7 entries come meanwhile, and their timeline in Braille dots; the Plugins menu open with the items of Arrakis, Watches and Console](screenshot.png)
 
+How do you use TurboJedi? A few ticks in [the survey](https://github.com/cyanide-burnout/TurboJedi/discussions/new?category=survey)
+tell what to work on next.
+
 ## Features
 
 - Windows with journals and filters of their own: journals of this machine, of every machine or of a directory,
