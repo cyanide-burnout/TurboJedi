@@ -251,9 +251,10 @@ the build comes from, once a day while TurboJedi is open and only what you have 
   the plans. Every new one is told about, the first check only about the ones of the last 30 days.
 
 Either goes as a line to the watch GitHub, F12, and brings the list of watches up with a bell and a notification of the
-terminal. Enter on the line copies the address, or the command of the install script for a release. Check for updates and Check for
-announcements of the Plugins menu ask at once and answer in a dialog, whatever has been chosen; GitHub settings there
-asks both questions again. A check of the day that has failed tells why in the console, Plugins → Console.
+terminal. Enter on the line copies the address, or the command of the install script for a release. Check for updates
+and Check for announcements of the Plugins menu ask at once and answer in a dialog, whatever has been chosen; Settings...
+of github there asks both questions again. A check of the day that has failed tells why in the console, Plugins →
+Console.
 
 The first start asks about each once, Yes or No; the choice of the check on start of TurboJedi 0.23.1 and before is
 kept, only the announcements are asked about then. The choices are in `$XDG_CONFIG_HOME/turbojedi/github.conf`, the

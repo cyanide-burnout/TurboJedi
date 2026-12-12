@@ -307,7 +307,7 @@ local function ask(updates, announcements)
     choice.updates = turbojedi.confirm(
       'Check for updates once a day?\n\n' ..
       'TurboJedi asks GitHub for the latest release and tells about a newer one in the watch GitHub, nothing is installed.\n\n' ..
-      'Plugins \u{2192} GitHub settings changes it later.') and 'yes' or 'no'
+      'Settings... of github in the Plugins menu changes it later.') and 'yes' or 'no'
   end
 
   if announcements then
@@ -315,7 +315,7 @@ local function ask(updates, announcements)
       'Show the announcements of the project, once a day?\n\n' ..
       'TurboJedi reads the Announcements of its discussions on GitHub, which only its authors write, and tells about a new ' ..
       'one in the watch GitHub: a release, a survey, the plans.\n\n' ..
-      'Plugins \u{2192} GitHub settings changes it later.') and 'yes' or 'no'
+      'Settings... of github in the Plugins menu changes it later.') and 'yes' or 'no'
   end
 
   -- A choice just made is checked at once, whenever the last check has been
@@ -422,7 +422,7 @@ end
 
 turbojedi.on('menu', 'Check for ~u~pdates', update)
 turbojedi.on('menu', 'Check for ~a~nnouncements', listen)
-turbojedi.on('menu', 'GitHub ~s~ettings...', choose)
+turbojedi.on('menu', '~S~ettings...', choose)
 
 turbojedi.timeout(1000, start)
 turbojedi.timeout(HOUR, true, check)

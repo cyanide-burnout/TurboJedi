@@ -30,7 +30,7 @@ The package brings these, in `/usr/share/turbojedi/plugins`:
 - `060-fail2ban.lua`, for root where fail2ban is installed: a submenu for an address of the entry, the jails it is
   banned in now, Ban and Unban of it, after asking for the jail and a confirmation, never for an address of this machine
 - `070-github.lua`: a newer release and the announcements of the project in the watch GitHub, once a day when chosen,
-  Check for updates, Check for announcements and GitHub settings in the Plugins menu; the only one that goes to GitHub, see
+  Check for updates, Check for announcements and Settings... in the Plugins menu; the only one that goes to GitHub, see
   [Check for updates](USAGE.md#check-for-updates)
 
 Plugins that change things, or that would come up by chance, are examples in `/usr/share/turbojedi/examples` and are not
