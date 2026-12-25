@@ -277,6 +277,7 @@ int main(int count, char* const* arguments)
   bool universal;
   std::vector<std::string> problems;
   sd_id128_t boot;
+  char* resolved;
   JournalFilter filter;
   JediApplication* application;
   char identifier[SD_ID128_STRING_MAX];
@@ -369,7 +370,14 @@ int main(int count, char* const* arguments)
         break;
 
       case 'D':
+        // Whole, a layout is opened from another directory later
         filter.directory = optarg;
+
+        if ((resolved = realpath(optarg, nullptr)) != nullptr)
+        {
+          filter.directory = resolved;
+          free(resolved);
+        }
         break;
 
       case 'c':

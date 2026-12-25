@@ -158,7 +158,9 @@ void ReadPermissions(const std::string& path, std::vector<std::string>& problems
 
     if ((equal = text.find('=')) == std::string::npos)
     {
+      // Of nobody known, the methods after it are not of the user before
       problems.push_back(path + ", line " + std::to_string(number) + ": key=value is expected");
+      known = false;
       continue;
     }
 
@@ -218,7 +220,9 @@ void ReadPermissions(const std::string& path, std::vector<std::string>& problems
       continue;
     }
 
+    // A user mistyped for one: the methods after it are not of the one before
     problems.push_back(path + ", line " + std::to_string(number) + ": unknown key " + key);
+    known = false;
   }
 
   fclose(file);

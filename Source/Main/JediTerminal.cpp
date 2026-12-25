@@ -4,6 +4,8 @@
 
 #include "JediTerminal.h"
 
+#include <grp.h>
+#include <pwd.h>
 #include <time.h>
 #include <poll.h>
 #include <fcntl.h>
@@ -15,6 +17,7 @@
 #include <strings.h>
 #include <unistd.h>
 #include <termios.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 
 #include <algorithm>
@@ -214,6 +217,78 @@ static size_t Ask(const std::string& question, char* answer, size_t size)
   return (attributes != nullptr) ? (attributes - answer) : length;
 }
 
+// Whose tmux answers at a socket root is about to ask: root itself, or the user of sudo it goes as then. A directory of
+// /tmp may have been made by anybody, a client of tmux does what its server tells it, so no other one is asked
+static bool FindSocketOwner(const std::string& socket, uid_t* owner)
+{
+  char* end;
+  uid_t user;
+  const char* variable;
+  struct stat status;
+  std::string directory;
+
+  directory = socket.substr(0, socket.rfind('/'));
+  variable  = getenv("SUDO_UID");
+  user      = (variable != nullptr) ? strtoul(variable, &end, 10) : 0;
+
+  if ((variable != nullptr) &&
+      ((*variable == '\0') || (*end != '\0')))
+  {
+    return false;
+  }
+
+  if ((lstat(socket.c_str(), &status) < 0) ||
+      (!S_ISSOCK(status.st_mode)) ||
+      ((status.st_uid != 0) && (status.st_uid != user)))
+  {
+    return false;
+  }
+
+  *owner = status.st_uid;
+
+  // Nobody else may put another one in its place
+  return (lstat(directory.c_str(), &status) == 0) && S_ISDIR(status.st_mode) && ((status.st_uid == 0) || (status.st_uid == *owner));
+}
+
+// The command as the user, false when it cannot be started; nothing of root goes along
+static bool StartAsUser(pid_t* process, uid_t user, char* const arguments[], int output)
+{
+  int null;
+  gid_t group;
+  std::string path;
+  struct passwd* record;
+
+  if ((record = getpwuid(user)) == nullptr)
+  {
+    return false;
+  }
+
+  group = record->pw_gid;
+  path  = std::string("PATH=") + ((getenv("PATH") != nullptr) ? getenv("PATH") : "/usr/local/bin:/usr/bin:/bin");
+
+  char* const environment[] = { (char*)path.c_str(), nullptr };
+
+  if ((*process = fork()) != 0)
+  {
+    return *process > 0;
+  }
+
+  if (((null = open("/dev/null", O_RDWR)) < 0) ||
+      (dup2(null, STDIN_FILENO) < 0) ||
+      (dup2(output, STDOUT_FILENO) < 0) ||
+      (dup2(null, STDERR_FILENO) < 0) ||
+      (setgroups(1, &group) < 0) ||
+      (setgid(group) < 0) ||
+      (setuid(user) < 0) ||
+      (setuid(0) == 0))
+  {
+    _exit(127);
+  }
+
+  execvpe(arguments[0], arguments, environment);
+  _exit(127);
+}
+
 // Whether tmux passes the sequences of this pane on to the terminal, allow-passthrough on, or all for a pane not seen
 // too. Asked of tmux by the tty of the pane: its socket from TMUX, under sudo that drops it the default one of the user
 // of sudo
@@ -222,6 +297,8 @@ static bool IsPassing()
   int left;
   int status;
   int handles[2];
+  bool root;
+  uid_t owner;
   pid_t process;
   ssize_t count;
   int64_t deadline;
@@ -244,7 +321,11 @@ static bool IsPassing()
     socket = std::string("/tmp/tmux-") + variable + "/default";
   }
 
+  root  = (geteuid() == 0);
+  owner = 0;
+
   if ((socket.empty()) ||
+      ((root) && (!FindSocketOwner(socket, &owner))) ||
       ((name = ttyname(STDIN_FILENO)) == nullptr) ||
       (pipe2(handles, O_CLOEXEC) < 0))
   {
@@ -258,12 +339,20 @@ static bool IsPassing()
     nullptr
   };
 
-  posix_spawn_file_actions_init(&actions);
-  posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
-  posix_spawn_file_actions_adddup2(&actions, handles[1], STDOUT_FILENO);
-  posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-  status = posix_spawnp(&process, "tmux", &actions, nullptr, arguments, environ);
-  posix_spawn_file_actions_destroy(&actions);
+  if (owner != 0)
+  {
+    status = StartAsUser(&process, owner, arguments, handles[1]) ? 0 : errno;
+  }
+  else
+  {
+    posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_adddup2(&actions, handles[1], STDOUT_FILENO);
+    posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+    status = posix_spawnp(&process, "tmux", &actions, nullptr, arguments, environ);
+    posix_spawn_file_actions_destroy(&actions);
+  }
+
   close(handles[1]);
 
   if (status != 0)

@@ -205,7 +205,9 @@ static int GetMarked(sd_bus_message* message, void*, sd_bus_error* error)
   int result;
   uint32_t id;
   uint32_t limit;
+  size_t size;
   size_t total;
+  size_t index;
   JournalWindow* window;
   std::vector<std::string> cursors;
   std::vector<JournalRecord> records;
@@ -219,6 +221,15 @@ static int GetMarked(sd_bus_message* message, void*, sd_bus_error* error)
 
   cursors = window->view->pickedCursors((limit > 0) ? limit : BUS_MARKED, total);
   records = ReadJournalRecords(window->view->getFilter(), cursors);
+  size    = 0;
+
+  for (index = 0; (index < records.size()) && (size < BUS_ROOM); index ++)
+  {
+    size += GetRecordSize(records[index]);
+  }
+
+  // The rest would not go into the answer, the count of all tells that there are more
+  records.resize(index);
 
   return Reply(message, [&] (sd_bus_message* reply)
   {
@@ -294,6 +305,8 @@ static int Query(sd_bus_message* message, void*, sd_bus_error* error)
   operation.deadline = GetQueryMilliseconds() + BUS_DEADLINE;
   operation.begun    = true;
   operation.query    = std::make_shared<JournalQuery>();
+
+  operation.query->room = BUS_ROOM;
 
   if (!operation.query->start(operation.filter, cursor, older,
         options.numbers.count("limit") ? std::max<uint64_t>(1, options.numbers["limit"]) : BUS_LIMIT,

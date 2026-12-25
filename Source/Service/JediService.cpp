@@ -429,6 +429,7 @@ int PollService(bool paused)
   int count;
   int64_t now;
   int64_t wait;
+  bool over;
   bool working;
   std::list<Operation>::iterator operation;
 
@@ -448,7 +449,18 @@ int PollService(bool paused)
 
   for (operation = operations.begin(); operation != operations.end(); )
   {
-    if (Step(*operation, paused, now))
+    if (operation->running)
+    {
+      // Of the round this one is inside of, which answers it once the plugin is done
+      ++ operation;
+      continue;
+    }
+
+    operation->running = true;
+    over               = Step(*operation, paused, now);
+    operation->running = false;
+
+    if (over)
     {
       sd_bus_message_unref(operation->message);
       operation = operations.erase(operation);

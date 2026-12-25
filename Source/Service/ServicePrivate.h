@@ -60,6 +60,7 @@
 #define BUS_LIMIT      100     // Entries a query gives by default, as query() of a plugin
 #define BUS_SCAN       100000  // Entries it looks at by default
 #define BUS_MARKED     1000    // Entries GetMarked() gives by default
+#define BUS_ROOM       16777216  // Bytes of entries in an answer, a message of D-Bus takes 32 MiB
 #define ALLOW_SYSTEM   "/etc/turbojedi/allow.d"  // *.conf of the packages and of root, before the file of the user
 
 enum
@@ -79,14 +80,15 @@ struct Operation
 {
   int kind;
   sd_bus_message* message;
-  int64_t deadline;  // Milliseconds of CLOCK_MONOTONIC the whole call has
-  bool begun;        // A change of the screen has started, no dialog was open then
-  unsigned window;   // Its id
+  int64_t deadline;      // Milliseconds of CLOCK_MONOTONIC the whole call has
+  bool begun;            // A change of the screen has started, no dialog was open then
+  bool running = false;  // Its step is under way: a dialog of its plugin polls the calls from inside of it
+  unsigned window;       // Its id
   std::set<std::string> cursors;
   std::string cursor;
-  uint64_t time;     // Microseconds: the oldest entry to bring in, the entry to go to, the moment
+  uint64_t time;         // Microseconds: the oldest entry to bring in, the entry to go to, the moment
   bool clear;
-  std::string plugin;  // Of Invoke(), its values stay in the message until the plugin is called
+  std::string plugin;    // Of Invoke(), its values stay in the message until the plugin is called
   std::string method;
   JournalFilter filter;
   std::shared_ptr<JournalQuery> query;
