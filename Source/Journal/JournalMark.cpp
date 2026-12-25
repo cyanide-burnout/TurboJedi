@@ -6,7 +6,7 @@
 
 #include "JournalViewPrivate.h"
 
-void JournalView::select(int64_t index, bool extend)
+void JournalView::select(int64_t index, bool extend, bool tail)
 {
   if (!lines.empty())
   {
@@ -15,7 +15,7 @@ void JournalView::select(int64_t index, bool extend)
     anchor = (extend && (anchor != NO_SELECTION)) ? anchor : cursor;
 
     // The cursor on the newest line follows the tail, anywhere else or a selection of more lines does not run away with it
-    follow  = (anchor == cursor) && (index == (reversed() ? 0 : ((int64_t)lines.size() - 1))) && !only;
+    follow  = tail && (anchor == cursor) && (index == (reversed() ? 0 : ((int64_t)lines.size() - 1))) && !only;
     unseen *= !follow;
     reveal(index);
     refresh();
@@ -209,6 +209,9 @@ void JournalView::save()
         file << compose(lines[index]) << '\n';
       }
     }
+
+    // The last of them are still in the buffer, a full disk is told by writing it
+    file.flush();
 
     if ((!file.is_open()) ||
         (!file.good()))

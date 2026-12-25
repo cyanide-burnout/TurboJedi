@@ -38,6 +38,21 @@ int64_t GetQueryMilliseconds()
   return now.tv_sec * 1000LL + now.tv_nsec / 1000000;
 }
 
+size_t GetRecordSize(const JournalRecord& record)
+{
+  size_t size;
+
+  size = 0;
+
+  for (const std::pair<std::string, std::string>& field : record)
+  {
+    // The type and the paddings of D-Bus included
+    size += field.first.size() + field.second.size() + 32;
+  }
+
+  return size;
+}
+
 // JournalQuery
 
 JournalQuery::JournalQuery()
@@ -45,6 +60,7 @@ JournalQuery::JournalQuery()
   journal = nullptr;
   stopped = nullptr;
   scanned = 0;
+  room    = SIZE_MAX;
   over    = true;
   held    = false;
 }
@@ -178,8 +194,10 @@ bool JournalQuery::step(int64_t deadline)
       }
 
       records.push_back(CollectJournalFields(journal));
+      room -= std::min(room, GetRecordSize(records.back()));
 
-      if (records.size() >= limit)
+      if ((records.size() >= limit) ||
+          (room == 0))
       {
         stop("limit");
       }

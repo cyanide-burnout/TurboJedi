@@ -41,7 +41,7 @@ JournalExpression& JournalExpression::operator=(JournalExpression&& other)
   return *this;
 }
 
-bool JournalExpression::compile(const std::string& pattern, bool caseless, std::string* error)
+bool JournalExpression::compile(const std::string& pattern, bool caseless, std::string* error, bool literal)
 {
   int number;
   PCRE2_SIZE offset;
@@ -49,7 +49,7 @@ bool JournalExpression::compile(const std::string& pattern, bool caseless, std::
   PCRE2_UCHAR message[256];
 
   // Messages are mostly UTF-8, a broken sequence must not fail the match of the whole line
-  compiled = pcre2_compile((PCRE2_SPTR)pattern.data(), pattern.size(), PCRE2_UTF | PCRE2_MATCH_INVALID_UTF | (caseless ? PCRE2_CASELESS : 0), &number, &offset, nullptr);
+  compiled = pcre2_compile((PCRE2_SPTR)pattern.data(), pattern.size(), PCRE2_UTF | PCRE2_MATCH_INVALID_UTF | (caseless ? PCRE2_CASELESS : 0) | (literal ? PCRE2_LITERAL : 0), &number, &offset, nullptr);
 
   if (compiled == nullptr)
   {

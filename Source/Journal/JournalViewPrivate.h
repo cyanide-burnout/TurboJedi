@@ -7,6 +7,7 @@
 
 // What the parts of JournalView share: the headers, the limits of a window and the helpers one part has of another
 
+#define Uses_TText
 #define Uses_TFrame
 #define Uses_TWindow
 #define Uses_TDrawBuffer

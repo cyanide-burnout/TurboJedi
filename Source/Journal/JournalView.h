@@ -195,9 +195,10 @@ class JournalView : public TScroller
     void reopen();  // open() with a new filter, back on the entry it has been on or the nearest one in time
     void land(const std::string& entry, uint64_t realtime);  // On the entry of a place, a part of the jump at hand
     void read();
-    size_t back(int64_t deadline = 0, int* entries = nullptr);  // Lines in front, up to the deadline, without one until
-                                                                // it has found an entry; entries tells their entries
+    size_t back(int64_t deadline, int* entries = nullptr);  // Lines in front, up to the deadline; entries tells their entries
     void dig(int64_t deadline);         // The history wanted, up to the deadline
+    bool notice();                      // Whether the journal has changed
+    void forget();                      // The journal of the history, opened again by the next step back
     bool parse(sd_journal* source, JournalLine& model, std::string& message);
     void split(const JournalLine& model, const std::string& message, std::vector<JournalLine>& parts);
     void push(std::vector<JournalLine>& parts);  // The lines of an entry after the newest one
@@ -225,7 +226,7 @@ class JournalView : public TScroller
     void pause();
     void refresh();
     bool fits(const std::vector<JournalLine>& parts);  // The lines of an entry go in whole without dropping any
-    void select(int64_t index, bool extend);
+    void select(int64_t index, bool extend, bool tail = true);  // The newest line follows the tail unless asked not to
     void walk(int64_t index, bool extend);  // select() by the keys or the mouse, a step of the history
     void mark();
     bool ranging();                  // The range from the anchor to the cursor is a part of the selection
@@ -237,7 +238,9 @@ class JournalView : public TScroller
     void details();
     void actions(TPoint where);  // Of the plugins for the entry under the cursor, the menu there on the screen
     bool find(int direction, bool tell = true);  // False when nothing more is found, told unless asked not to
+    bool look(int direction, int64_t& number, bool& found, int64_t deadline);  // A step of find(), true once over
     void seek(uint64_t realtime, bool nearest);
+    void approach(uint64_t realtime);  // Reads on to the moment, for as long as a scroll looks for the history
     JournalPlace here();
     void remember();  // Before a jump
     void restore();   // Back

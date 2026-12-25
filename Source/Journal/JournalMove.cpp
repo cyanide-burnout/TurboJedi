@@ -448,7 +448,7 @@ void JournalView::land(const std::string& entry, uint64_t realtime)
     if ((!lines[index].continued) &&
         (lines[index].cursor == entry))
     {
-      select(index, false);
+      select(index, false, (!pending) && (!held));
       return;
     }
   }
@@ -456,8 +456,8 @@ void JournalView::land(const std::string& entry, uint64_t realtime)
 
 bool JournalView::find(int direction, bool tell)
 {
-  size_t added;
-  int64_t index;
+  bool found;
+  int64_t number;
 
   if (finder.empty())
   {
@@ -472,40 +472,23 @@ bool JournalView::find(int direction, bool tell)
   }
 
   // From the selection, or from the edge of the screen the search goes away from
-  index =
-    (anchor != NO_SELECTION) ? (int64_t)((cursor > first) ? (cursor - first) : 0) :
-    (direction > 0) ? ((int64_t)lineOf(delta.y) - 1) : (int64_t)lineOf(std::min<uint64_t>(delta.y + size.y, total()));
+  number =
+    (anchor != NO_SELECTION) ? (int64_t)std::max(cursor, first) :
+    (direction > 0) ? ((int64_t)(first + lineOf(delta.y)) - 1) : (int64_t)(first + lineOf(std::min<uint64_t>(delta.y + size.y, total())));
 
-  for (index += direction; ; index += direction)
+  number += direction;
+  found   = false;
+
+  if (RunSteps("Looking for the text in the history", [this, direction, &number, &found] (int64_t deadline) { return look(direction, number, found, deadline); }, 0) == STEPS_CANCEL)
   {
-    if ((index < 0) ||
-        (index >= (int64_t)lines.size()))
-    {
-      // Past the oldest line, above the first one or under the last one with the newest on top, the history comes in
-      // by batches until the journal, the range or the capacity ends, the tail must not take the screen meanwhile;
-      // past the newest there is nothing more
-      if ((index < 0) == reversed())
-      {
-        break;
-      }
+    return false;
+  }
 
-      follow = false;
-
-      if ((added = back()) == 0)
-      {
-        break;
-      }
-
-      // Lines in front move the ones there are
-      index += reversed() ? 0 : added;
-    }
-
-    if (finder.match(lines[index].identifier + "[" + lines[index].pid + "]: " + lines[index].text))
-    {
-      remember();
-      select(index, false);
-      return true;
-    }
+  if (found)
+  {
+    remember();
+    select(number - (int64_t)first, false);
+    return true;
   }
 
   if (tell)
@@ -516,8 +499,85 @@ bool JournalView::find(int direction, bool tell)
   return false;
 }
 
+bool JournalView::look(int direction, int64_t& number, bool& found, int64_t deadline)
+{
+  int64_t index;
+
+  // Lines are told by their numbers, the ones that come in front meanwhile move the rest
+  for ( ; GetQueryMilliseconds() < deadline; number += direction)
+  {
+    index = number - (int64_t)first;
+
+    if ((index < 0) ||
+        (index >= (int64_t)lines.size()))
+    {
+      // Past the oldest line, above the first one or under the last one with the newest on top, the history comes in
+      // by batches until the journal, the range or the capacity ends, the tail must not take the screen meanwhile;
+      // past the newest there is nothing more, nor is a line of the history marked
+      if (((index < 0) == reversed()) ||
+          (only))
+      {
+        return true;
+      }
+
+      follow = false;
+
+      if (back(deadline) == 0)
+      {
+        // The end, or a rare filter that has found nothing in the time of the step
+        return GetQueryMilliseconds() < deadline;
+      }
+
+      index = number - (int64_t)first;
+    }
+
+    if ((only) &&
+        (marks.count(number) == 0))
+    {
+      // Marked only does not show it
+      continue;
+    }
+
+    if (finder.match(lines[index].identifier + "[" + lines[index].pid + "]: " + lines[index].text))
+    {
+      found = true;
+      return true;
+    }
+  }
+
+  return false;
+}
+
+void JournalView::approach(uint64_t realtime)
+{
+  int64_t deadline;
+
+  if (((!pending) && (!held)) ||
+      ((!lines.empty()) && (edge(true).realtime >= realtime)))
+  {
+    // There, or everything has been read
+    return;
+  }
+
+  // As following does, the oldest lines go when the room ends
+  deadline = GetQueryMilliseconds() + HISTORY_SCAN;
+  follow   = true;
+  unseen   = 0;
+
+  do
+  {
+    read();
+  }
+  while ((pending) &&
+         ((lines.empty()) || (edge(true).realtime < realtime)) &&
+         (GetQueryMilliseconds() < deadline));
+
+  follow = false;
+}
+
 void JournalView::seek(uint64_t realtime, bool nearest)
 {
+  bool tail;
   size_t index;
   size_t later;
 
@@ -530,11 +590,28 @@ void JournalView::seek(uint64_t realtime, bool nearest)
   remember();
   follow = false;
 
-  while ((edge(false).realtime > realtime) &&
-         (back() > 0))
+  // The lines the window has not read yet, an entry of a long range or one only counted in a pause
+  approach(realtime);
+
+  if ((pending) &&
+      (!landing) &&
+      (edge(true).realtime < realtime))
   {
-    // History before the moment, up to the start of the journal or the range, or the capacity
+    // Too far to read all the way, the window opens around the moment
+    open(realtime);
+    approach(realtime);
+
+    if (lines.empty())
+    {
+      return;
+    }
   }
+
+  // History before the moment, up to the start of the journal or the range, or the capacity
+  RunSteps("Bringing older entries into the window", [this, realtime] (int64_t deadline) { return bring(realtime, deadline); }, 0);
+
+  // The newest line read is not the tail while more is to come
+  tail = (!pending) && (!held);
 
   if (reversed())
   {
@@ -564,7 +641,7 @@ void JournalView::seek(uint64_t realtime, bool nearest)
       index = later;
     }
 
-    select(index, false);
+    select(index, false, tail);
     return;
   }
 
@@ -585,7 +662,7 @@ void JournalView::seek(uint64_t realtime, bool nearest)
     }
   }
 
-  select(index, false);
+  select(index, false, tail);
 }
 
 JournalPlace JournalView::here()
@@ -646,7 +723,9 @@ void JournalView::advance()
 void JournalView::travel(int direction)
 {
   size_t next;
+  uint16_t columns;
   JournalPlace place;
+  std::string highlight;
 
   if (head == tail)
   {
@@ -670,9 +749,15 @@ void JournalView::travel(int direction)
     {
       // Of a filter changed since: the window takes it again and goes to the entry, the nearest one in time when it is
       // gone; following goes on following
-      step   = next;
-      filter = *place.filter;
-      follow = place.follow;
+      step      = next;
+      columns   = filter.columns;
+      highlight = filter.highlight;
+      filter    = *place.filter;
+      follow    = place.follow;
+
+      // How the lines look has been chosen since and is not a part of the place
+      filter.columns   = columns;
+      filter.highlight = highlight;
 
       if ((place.follow) ||
           (place.entry.empty()))
@@ -708,6 +793,7 @@ void JournalView::travel(int direction)
     marking = false;
     follow  = place.follow;
     unseen  = 0;
+    counted = 0;
     moving = true;
     scrollTo(delta.x, rowOf(place.top - first));
     moving = false;

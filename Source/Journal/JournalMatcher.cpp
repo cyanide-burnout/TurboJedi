@@ -6,6 +6,8 @@
 
 #include <string.h>
 
+#include <algorithm>
+
 // JournalMatcher
 
 JournalMatcher::JournalMatcher()
@@ -23,6 +25,13 @@ bool JournalMatcher::set(const std::string& text, uint16_t mode)
   {
     // Broken expression
     return false;
+  }
+
+  if ((!(mode & (JOURNAL_TEXT_EXPRESSION | JOURNAL_TEXT_SENSITIVE))) &&
+      (std::any_of(text.begin(), text.end(), [] (char character) { return (character & 0x80) != 0; })))
+  {
+    // The library folds the case of ASCII alone; a text that is not UTF-8 stays with it
+    compiled.compile(text, true, nullptr, true);
   }
 
   pattern    = text;
@@ -48,7 +57,8 @@ uint16_t JournalMatcher::getMode() const
 
 bool JournalMatcher::match(const std::string& text)
 {
-  if (mode & JOURNAL_TEXT_EXPRESSION)
+  if ((mode & JOURNAL_TEXT_EXPRESSION) ||
+      (!expression.empty()))
   {
     // Anywhere in the text
     return expression.match(text);
@@ -71,7 +81,8 @@ void JournalMatcher::locate(const std::string& text, std::vector<std::pair<size_
     return;
   }
 
-  if (mode & JOURNAL_TEXT_EXPRESSION)
+  if ((mode & JOURNAL_TEXT_EXPRESSION) ||
+      (!expression.empty()))
   {
     for (offset = 0; (offset <= text.size()) && expression.search(text, offset, groups); offset = JournalExpression::advance(text, groups[0].first, groups[0].second))
     {

@@ -93,7 +93,7 @@ int OpenJournalQuery(sd_journal** journal, const JournalFilter& filter)
   int field;
   int level;
   int result;
-  char match[JOURNAL_VALUE_LENGTH + 32];
+  std::string match;
   std::string value;
 
   if ((result = OpenJournal(journal, filter)) < 0)
@@ -108,15 +108,15 @@ int OpenJournalQuery(sd_journal** journal, const JournalFilter& filter)
     {
       // User may be given by name while the journal knows numbers only, an unknown one leaves a match nothing satisfies
       value = (field == JOURNAL_FIELD_USER) ? GetJournalUserIdentifier(filter.values[field]) : filter.values[field];
-      snprintf(match, sizeof(match), "%s=%s", JournalFieldNames[field], value.empty() ? "-" : value.c_str());
-      sd_journal_add_match(*journal, match, 0);
+      match = std::string(JournalFieldNames[field]) + "=" + (value.empty() ? "-" : value);
+      sd_journal_add_match(*journal, match.data(), match.size());
     }
   }
 
   if (filter.pid != 0)
   {
-    snprintf(match, sizeof(match), "_PID=%d", filter.pid);
-    sd_journal_add_match(*journal, match, 0);
+    match = "_PID=" + std::to_string(filter.pid);
+    sd_journal_add_match(*journal, match.data(), match.size());
   }
 
   for (const std::string& value : filter.matches)
@@ -138,8 +138,8 @@ int OpenJournalQuery(sd_journal** journal, const JournalFilter& filter)
     {
       if (filter.levels & (1 << level))
       {
-        snprintf(match, sizeof(match), "PRIORITY=%d", level);
-        sd_journal_add_match(*journal, match, 0);
+        match = "PRIORITY=" + std::to_string(level);
+        sd_journal_add_match(*journal, match.data(), match.size());
       }
     }
   }
@@ -161,8 +161,8 @@ static bool HasJournalMatch(const JournalFilter& filter, const std::string& name
     }
   }
 
-  if ((filter.pid != 0) &&
-      (name == "_PID"))
+  if (((filter.pid != 0) && (name == "_PID")) ||
+      ((filter.levels != 0xff) && (name == "PRIORITY")))
   {
     return true;
   }
@@ -507,7 +507,11 @@ void SeekJournalCursor(sd_journal* journal, const char* position)
       (sd_journal_test_cursor(journal, position) <= 0))
   {
     // The entry has gone meanwhile, the one after it is still to read
-    sd_journal_previous(journal);
+    if (sd_journal_previous(journal) <= 0)
+    {
+      // It is the very first one now
+      sd_journal_seek_head(journal);
+    }
   }
 }
 
@@ -1047,7 +1051,7 @@ static int ReadJournalTime(const std::string& text, bool utc, uint64_t* stamp)
     date.tm_sec    = 0;
     date.tm_mday  += (text == "yesterday") ? -1 : ((text == "tomorrow") ? 1 : 0);
     date.tm_isdst  = -1;
-    *stamp = (utc ? timegm(&date) : mktime(&date)) * 1000000ULL;
+    *stamp = std::max<int64_t>(utc ? timegm(&date) : mktime(&date), 0) * 1000000ULL;
     return TIME_DAY;
   }
 
@@ -1075,9 +1079,9 @@ static int ReadJournalTime(const std::string& text, bool utc, uint64_t* stamp)
     if (((rest = strptime(text.c_str(), format, &date)) != nullptr) &&
         (ParseJournalFraction(rest, strstr(format, "%S") != nullptr, &micro)))
     {
-      // Full date
+      // Full date, the first hours of 1970 may be before the epoch in the zone
       date.tm_isdst = -1;
-      *stamp = (utc ? timegm(&date) : mktime(&date)) * 1000000ULL + micro;
+      *stamp = std::max<int64_t>(utc ? timegm(&date) : mktime(&date), 0) * 1000000ULL + micro;
       return TIME_ABSOLUTE;
     }
   }
@@ -1092,7 +1096,7 @@ static int ReadJournalTime(const std::string& text, bool utc, uint64_t* stamp)
     {
       // Time of today
       date.tm_isdst = -1;
-      *stamp = (utc ? timegm(&date) : mktime(&date)) * 1000000ULL + micro;
+      *stamp = std::max<int64_t>(utc ? timegm(&date) : mktime(&date), 0) * 1000000ULL + micro;
       return TIME_ABSOLUTE;
     }
   }

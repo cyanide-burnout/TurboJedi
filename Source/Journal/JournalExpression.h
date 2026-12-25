@@ -25,7 +25,7 @@ class JournalExpression
     JournalExpression& operator=(JournalExpression&& other);
     JournalExpression& operator=(const JournalExpression&) = delete;
 
-    bool compile(const std::string& pattern, bool caseless, std::string* error = nullptr);
+    bool compile(const std::string& pattern, bool caseless, std::string* error = nullptr, bool literal = false);  // Plain text when literal
     bool empty() const;
 
     bool match(const std::string& text);

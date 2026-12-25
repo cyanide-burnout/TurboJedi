@@ -30,13 +30,6 @@ void JournalView::open(uint64_t at)
     notifier = nullptr;
   }
 
-  if (elder != nullptr)
-  {
-    // Matches of the filter before, FIELD=* of the values there have been
-    sd_journal_close(elder);
-    elder = nullptr;
-  }
-
   clear();
 
   since   = 0;
@@ -45,9 +38,6 @@ void JournalView::open(uint64_t at)
   pending = false;
   held    = false;
   counted = 0;
-  older   = true;
-  wanted  = 0;
-  past.clear();
 
   // A layout file may bring a broken expression, it goes as plain text then
   RepairJournalTexts(filter);
@@ -236,7 +226,6 @@ size_t JournalView::back(int64_t deadline, int* entries)
   bool ended;
   bool fresh;
   size_t size;
-  int64_t stop;
   char* cursor;
   std::string from;
   uint64_t realtime;
@@ -276,11 +265,8 @@ size_t JournalView::back(int64_t deadline, int* entries)
   ended = (sd_journal_seek_cursor(source, from.c_str()) < 0) || (sd_journal_previous(source) <= 0);
   fresh = (!ended) && (sd_journal_test_cursor(source, from.c_str()) <= 0);
 
-  // A filter done on this side counts the entries that pass it: without a deadline the step goes on until it has found
-  // one, a rare one may be far back
-  stop = (deadline != 0) ? deadline : (GetQueryMilliseconds() + HISTORY_SCAN);
-
-  for (count = 0, size = bytes; (!ended) && (count < HISTORY_STEP) && ((lines.size() + batch.size()) < capacity) && (size < BYTE_CAPACITY) && ((GetQueryMilliseconds() < stop) || ((deadline == 0) && (count == 0))); )
+  // A filter done on this side counts the entries that pass it, a rare one may be far back: a step ends by its deadline
+  for (count = 0, size = bytes; (!ended) && (count < HISTORY_STEP) && ((lines.size() + batch.size()) < capacity) && (size < BYTE_CAPACITY) && (GetQueryMilliseconds() < deadline); )
   {
     if (fresh)
     {
@@ -571,6 +557,12 @@ void JournalView::clear()
   marking = false;
   unmark  = false;
 
+  // The history goes on from the oldest line there will be
+  older  = true;
+  wanted = 0;
+  past.clear();
+  forget();
+
   // The numbers of the newest on top go on in front, marks of the lines gone could get them again; the places of the
   // jumps stay, of lines gone they go by their entries and filters
   marks.clear();
@@ -679,6 +671,29 @@ bool JournalView::fits(const std::vector<JournalLine>& parts)
   return lines.empty() || ((lines.size() + parts.size() <= capacity) && (bytes + size <= BYTE_CAPACITY));
 }
 
+bool JournalView::notice()
+{
+  int change;
+
+  if ((change = sd_journal_process(journal)) == SD_JOURNAL_INVALIDATE)
+  {
+    // Files have come or gone, the history opens the ones there are now
+    forget();
+  }
+
+  return change != SD_JOURNAL_NOP;
+}
+
+void JournalView::forget()
+{
+  if (elder != nullptr)
+  {
+    // Of the filter before, of FIELD=* of the values there have been or of files gone since
+    sd_journal_close(elder);
+    elder = nullptr;
+  }
+}
+
 bool JournalView::settle(int64_t deadline)
 {
   if (journal == nullptr)
@@ -687,7 +702,7 @@ bool JournalView::settle(int64_t deadline)
   }
 
   // A watch of a plugin or a caller of the bus may have read the entry before the window: what has come is read in first
-  sd_journal_process(journal);
+  notice();
 
   do
   {
@@ -703,10 +718,15 @@ bool JournalView::bring(uint64_t oldest, int64_t deadline)
 {
   while (GetQueryMilliseconds() < deadline)
   {
-    if (lines.empty() || (edge(false).realtime <= oldest) || (back() == 0))
+    if (lines.empty() || (edge(false).realtime <= oldest))
     {
-      // There, or the journal, the range or the capacity has ended
       return true;
+    }
+
+    if (back(deadline) == 0)
+    {
+      // The journal, the range or the capacity has ended, or only the time of the step for a rare filter
+      return GetQueryMilliseconds() < deadline;
     }
   }
 

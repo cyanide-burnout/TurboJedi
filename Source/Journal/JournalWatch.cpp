@@ -487,6 +487,7 @@ uint64_t JournalWatch::add(const std::string& text, const JournalPosition& entry
   {
     // The oldest go
     lines.pop_front();
+    raised = (raised) && (unread() > 0);
   }
 
   latest = line.moment;
@@ -502,8 +503,9 @@ void JournalWatch::erase(uint64_t number)
 
   if (line != lines.end())
   {
-    // A line gone already is not an error
+    // A line gone already is not an error, the one the watch has been raised for calls no more
     lines.erase(line);
+    raised = (raised) && (unread() > 0);
   }
 }
 

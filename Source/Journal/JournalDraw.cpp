@@ -18,7 +18,19 @@ static const char* const tags[] =
   "DEBUG "
 };
 
+#define TEXT_PART  256  // Bytes of a text measured at once
+
 // Helpers
+
+// The value in its column of the screen and a blank after it
+static void AppendColumn(std::string& text, const std::string& value, int width)
+{
+  size_t length;
+
+  length = TText::scroll(value, width, False);
+  text.append(value, 0, length);
+  text.append(width - strwidth(TStringView(value.data(), length)) + 1, ' ');
+}
 
 static std::string GetSource(const JournalLine& line, uint16_t columns)
 {
@@ -38,15 +50,46 @@ int GetSourceWidth(const int* widths, uint16_t columns)
     ((columns & JOURNAL_COLUMN_PID) ? (widths[3] + 2) : 0);
 }
 
-static void PaintText(TDrawBuffer& buffer, int x, const std::string& text, size_t start, size_t end, int skip, int room, TColorAttr color)
+// A byte of a text and its column, counted on from the one asked for before: a line may be long and have many colors
+struct TextPlace
+{
+  size_t byte;
+  int column;
+};
+
+static int GetColumn(const std::string& text, size_t byte, int limit, TextPlace& place)
+{
+  size_t end;
+
+  if (byte < place.byte)
+  {
+    // The strokes of the next rule begin over
+    place = { 0, 0 };
+  }
+
+  while ((place.byte < byte) &&
+         (place.column < limit))
+  {
+    // By parts, what comes after the screen is not counted; a character stays whole
+    for (end = std::min(byte, place.byte + TEXT_PART); (end < byte) && (((uint8_t)text[end] & 0xc0) == 0x80); end ++);
+
+    place.column += strwidth(TStringView(text.data() + place.byte, end - place.byte));
+    place.byte    = end;
+  }
+
+  return place.column;
+}
+
+static void PaintText(TDrawBuffer& buffer, int x, const std::string& text, TextPlace& place, size_t start, size_t end, int skip, int room, TColorAttr color)
 {
   int column;
   int last;
 
   // Bytes of the text to columns of the screen, scrolled or wrapped by skip
-  last = std::min(strwidth(TStringView(text.data(), end)) - skip, room);
+  column = std::max(GetColumn(text, start, skip + room, place) - skip, 0);
+  last   = std::min(GetColumn(text, end, skip + room, place) - skip, room);
 
-  for (column = std::max(strwidth(TStringView(text.data(), start)) - skip, 0); column < last; column ++)
+  for ( ; column < last; column ++)
   {
     buffer.putAttribute(x + column, color);
   }
@@ -82,6 +125,7 @@ void JournalView::draw()
   bool extra;
   bool picks;
   size_t index;
+  size_t start;
   uint64_t row;
   uint64_t chunk;
   uint64_t current;
@@ -89,6 +133,7 @@ void JournalView::draw()
   char clock[16];
   std::string source;
   std::vector<std::pair<size_t, size_t>> ranges;
+  TextPlace place;
   TDrawBuffer buffer;
   TColorAttr normal;
   TColorAttr marked;
@@ -200,14 +245,17 @@ void JournalView::draw()
 
       if (room > 0)
       {
-        buffer.moveStr(x, line->text, color, room, skip);
+        // The offset of moveStr() is short, a message is not
+        start = TText::scroll(line->text, skip, False);
+        place = { start, strwidth(TStringView(line->text.data(), start)) };
+        buffer.moveStr(x, TStringView(line->text.data() + start, line->text.size() - start), color, room, skip - place.column);
 
         if (!chosen)
         {
           for (const JournalTint& tint : line->tints)
           {
             // Colors the message has come with, the rules paint over them
-            PaintText(buffer, x, line->text, tint.start, tint.end, skip, room, tint.paint.apply(color));
+            PaintText(buffer, x, line->text, place, tint.start, tint.end, skip, room, tint.paint.apply(color));
           }
         }
 
@@ -219,7 +267,7 @@ void JournalView::draw()
 
           for (const JournalStroke& stroke : strokes)
           {
-            PaintText(buffer, x, line->text, stroke.start, stroke.end, skip, room, stroke.paint->apply(color));
+            PaintText(buffer, x, line->text, place, stroke.start, stroke.end, skip, room, stroke.paint->apply(color));
           }
         }
 
@@ -230,7 +278,7 @@ void JournalView::draw()
           for (const std::pair<size_t, size_t>& range : ranges)
           {
             // Found text stands out over everything
-            PaintText(buffer, x, line->text, range.first, range.second, skip, room, found);
+            PaintText(buffer, x, line->text, place, range.first, range.second, skip, room, found);
           }
         }
       }
@@ -333,7 +381,6 @@ std::string JournalView::compose(const JournalLine& line)
 {
   char date[16];
   char clock[16];
-  char field[JOURNAL_VALUE_LENGTH * 2 + 8];
   std::string text;
 
   if (line.continued)
@@ -364,20 +411,17 @@ std::string JournalView::compose(const JournalLine& line)
 
   if (filter.columns & JOURNAL_COLUMN_HOST)
   {
-    snprintf(field, sizeof(field), "%-*.*s ", widths[0], widths[0], line.host.c_str());
-    text += field;
+    AppendColumn(text, line.host, widths[0]);
   }
 
   if (filter.columns & JOURNAL_COLUMN_UNIT)
   {
-    snprintf(field, sizeof(field), "%-*.*s ", widths[1], widths[1], line.unit.c_str());
-    text += field;
+    AppendColumn(text, line.unit, widths[1]);
   }
 
   if (filter.columns & (JOURNAL_COLUMN_IDENTIFIER | JOURNAL_COLUMN_PID))
   {
-    snprintf(field, sizeof(field), "%-*.*s ", GetSourceWidth(widths, filter.columns), GetSourceWidth(widths, filter.columns), GetSource(line, filter.columns).c_str());
-    text += field;
+    AppendColumn(text, GetSource(line, filter.columns), GetSourceWidth(widths, filter.columns));
   }
 
   text += line.text;

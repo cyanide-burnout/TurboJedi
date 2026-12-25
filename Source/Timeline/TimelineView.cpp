@@ -971,6 +971,17 @@ bool TimelineView::contains(int64_t cell)
     ((size_t)(cell * share()) <= upper);
 }
 
+// The time of a range as text, in UTC when the zone would read it as another one: the hour a clock has twice in autumn
+static std::string FormatBound(uint64_t stamp, bool utc)
+{
+  uint64_t other;
+  std::string text;
+
+  text = FormatJournalTime(stamp, utc);
+
+  return ((ParseJournalTime(text, &other)) && (other == stamp)) ? text : FormatJournalTime(stamp, true);
+}
+
 TimelineView::Range TimelineView::selected()
 {
   size_t lower;
@@ -980,8 +991,8 @@ TimelineView::Range TimelineView::selected()
   // Whole intervals up to the last microsecond of the last one, until takes it in; one that reaches the newest of a
   // range open at the end keeps it open, the timeline follows on
   selection(lower, upper);
-  range.since  = FormatJournalTime(boundary(lower), universal());
-  range.until  = ((upper == (intervals.size() - 1)) && (until == 0)) ? std::string() : FormatJournalTime(boundary(upper + 1) - 1, universal());
+  range.since  = FormatBound(boundary(lower), universal());
+  range.until  = ((upper == (intervals.size() - 1)) && (until == 0)) ? std::string() : FormatBound(boundary(upper + 1) - 1, universal());
   range.chosen = 0;
   range.moment = 0;
 

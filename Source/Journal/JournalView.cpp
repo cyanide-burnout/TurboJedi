@@ -78,11 +78,11 @@ JournalView::JournalView(const TRect& bounds, TScrollBar* horizontal, TScrollBar
   since       = source.since;
   until       = source.until;
   closed      = source.closed;
-  pending     = source.pending;
+  pending     = source.pending || source.held;
   held        = false;
   counted     = 0;
   older       = source.older;
-  unseen      = source.unseen - source.counted;
+  unseen      = source.unseen - std::min(source.unseen, source.counted);
   follow      = source.follow;
   anchor      = source.anchor;
   cursor      = source.cursor;
@@ -261,7 +261,8 @@ void JournalView::handleEvent(TEvent& event)
     {
       // Past the oldest line comes the history, above the first one or under the last one with the newest on top;
       // the key itself is handled as usual afterwards
-      back();
+      wanted = std::max(wanted, 1);
+      dig(GetQueryMilliseconds() + HISTORY_SCAN);
     }
 
     if ((event.keyDown.keyCode == kbUp)   ||
@@ -435,20 +436,14 @@ void JournalView::handleEvent(TEvent& event)
         // after the last line, the entries only counted are counted anew
         ReleaseJournalSource(notifier);
         attach();
-        unseen -= counted;
+        unseen -= std::min(unseen, counted);
         counted = 0;
-
-        if (elder != nullptr)
-        {
-          // Its files may have gone too
-          sd_journal_close(elder);
-          elder = nullptr;
-        }
+        forget();
       }
 
       if ((event.message.command == cmJournalPoll) &&
           (journal != nullptr) &&
-          (pending || (sd_journal_process(journal) != SD_JOURNAL_NOP) || blind || (held && follow)))
+          (pending || (notice()) || blind || (held && follow)))
       {
         // Never clear the poll, every window has to get it; held entries come once the window follows again.
         // The newest on top come in front, the first number tells them as the count tells the ones at the end
@@ -500,13 +495,14 @@ void JournalView::handleEvent(TEvent& event)
           (!moving))
       {
         // Scrolling away from the tail pauses, scrolling back to it resumes; the tail is on top with the newest there
-        follow  = reversed() ? (delta.y == 0) : (delta.y >= limit.y - size.y);
+        follow  = (!only) && (reversed() ? (delta.y == 0) : (delta.y >= (limit.y - size.y)));
         unseen *= !follow;
 
         if (oldest())
         {
-          // Scrolled to the oldest line, the history comes past it
-          back();
+          // Scrolled to the oldest line, the history comes past it, by the polls when a rare filter finds nothing at once
+          wanted = std::max(wanted, 1);
+          dig(GetQueryMilliseconds() + HISTORY_SCAN);
         }
 
         refresh();

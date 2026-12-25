@@ -7,13 +7,16 @@
 #include "JournalHighlighter.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <unistd.h>
 #include <sys/stat.h>
 
 #include <fstream>
+#include <sstream>
 #include <algorithm>
 
 // Keys of the source fields in the order of JOURNAL_FIELD_*
@@ -40,7 +43,7 @@ static std::string Trim(const std::string& text)
 // A layout is a line per key: a value with a line break, of a multiline MESSAGE from Hide or Show in the entry,
 // would come back as a broken line and the whole layout would be lost with it. Such a value stays in the window,
 // the file tells in a comment which one it has left out; blanks at an end are trimmed on reading as before
-static bool Storable(std::ofstream& file, const char* key, const std::string& value)
+static bool Storable(std::ostream& file, const char* key, const std::string& value)
 {
   size_t end;
 
@@ -94,7 +97,7 @@ static const char* SetValue(JournalLayout& window, const std::string& key, const
       end   = std::min(value.find(' ', start), value.size());
 
       if ((start == std::string::npos) ||
-          (!ParseNumber(value.substr(start, end - start), 0, SHRT_MAX, &number)))
+          (!ParseNumber(value.substr(start, end - start), SHRT_MIN, SHRT_MAX, &number)))
       {
         return "bounds takes four numbers: left, top, right and bottom";
       }
@@ -409,16 +412,69 @@ bool LoadJournalLayout(const std::string& path, std::vector<JournalLayout>& wind
   return !windows.empty();
 }
 
+// Over the file at once: a full disk or a stop halfway leaves the layout there was whole
+static bool ReplaceFile(const std::string& path, const std::string& text)
+{
+  char* real;
+  int handle;
+  bool there;
+  bool written;
+  struct stat status;
+  std::string target;
+  std::string temporary;
+  std::ofstream file;
+
+  // A link stays, the file it points to is the one replaced
+  target = path;
+
+  if ((real = realpath(path.c_str(), nullptr)) != nullptr)
+  {
+    target = real;
+    free(real);
+  }
+
+  temporary = target + "." + std::to_string(getpid()) + ".new";
+
+  there     = (stat(target.c_str(), &status) == 0);
+  handle    = ((there) && (!S_ISREG(status.st_mode))) ? -1 : open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+
+  if ((handle >= 0) &&
+      (there) &&
+      ((fchown(handle, status.st_uid, status.st_gid) != 0) || (fchmod(handle, status.st_mode & 0777) != 0)))
+  {
+    // It would change hands: root under sudo saves into the home of the user, a group shares a file
+    close(handle);
+    unlink(temporary.c_str());
+    handle = -1;
+  }
+
+  if (handle < 0)
+  {
+    // No such file may be made there, the one there is may still be written
+    file.open(path);
+    file << text;
+    file.close();
+    return file.good();
+  }
+
+  written = (write(handle, text.data(), text.size()) == (ssize_t)text.size());
+  written = (close(handle) == 0) && written;
+
+  if ((!written) ||
+      (rename(temporary.c_str(), target.c_str()) != 0))
+  {
+    unlink(temporary.c_str());
+    return false;
+  }
+
+  return true;
+}
+
 bool SaveJournalLayout(const std::string& path, const std::vector<JournalLayout>& windows, const std::vector<std::string>& watches, bool utc)
 {
   int index;
   bool first;
-  std::ofstream file(path);
-
-  if (!file.is_open())
-  {
-    return false;
-  }
+  std::ostringstream file;
 
   for (const JournalLayout& window : windows)
   {
@@ -546,5 +602,5 @@ bool SaveJournalLayout(const std::string& path, const std::vector<JournalLayout>
     }
   }
 
-  return file.good();
+  return ReplaceFile(path, file.str());
 }
