@@ -66,6 +66,8 @@ void JournalsDialog::browse()
   {
     strncpy(line->data, dialog->selection().c_str(), JOURNALS_PATH_LENGTH - 1);
     line->data[JOURNALS_PATH_LENGTH - 1] = '\0';
+    // The selection of the text before goes past the end of a shorter one
+    line->selectAll(True);
     line->drawView();
 
     // A chosen directory is what the window reads then

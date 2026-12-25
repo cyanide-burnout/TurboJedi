@@ -24,6 +24,8 @@
 
 #include <map>
 #include <vector>
+#include <iterator>
+#include <algorithm>
 
 // setData() of an input line reads the whole size of its data
 static void SetLine(TInputLine* line, const std::string& text)
@@ -36,35 +38,46 @@ static void SetLine(TInputLine* line, const std::string& text)
 
 bool FitsSimpleFilter(const JournalFilter& filter)
 {
-  return filter.matches.empty() && (filter.texts.size() <= 1);
+  // Its lines are short, a longer value would come back cut
+  return filter.matches.empty() && (filter.texts.size() <= 1) &&
+         ((filter.texts.empty()) || (filter.texts[0].text.size() < TEXT_LENGTH)) &&
+         (std::all_of(std::begin(filter.values), std::end(filter.values), [] (const std::string& value) { return value.size() < JOURNAL_VALUE_LENGTH; }));
+}
+
+// Columns the window is narrower by on a terminal of 80, its lines take them
+static int GetExcess()
+{
+  return std::clamp(90 - TProgram::deskTop->size.x, 0, 14);
 }
 
 // SimpleDialog
 
 SimpleDialog::SimpleDialog(const JournalFilter& filter, int start) :
   TWindowInit(&TDialog::initFrame),
-  TDialog(TRect(0, 0, 90, 19), "Filter")
+  TDialog(TRect(0, 0, 90 - GetExcess(), 19), "Filter")
 {
   static const char* const labels[] = { "~U~nit", "~I~dentifier", "~C~ommand", "~T~ransport", "~B~oot", "U~s~er", "~M~achine", "~P~ID" };
 
   int y;
+  int end;
   int field;
   ushort value;
   std::string told;
 
   journals = filter;
   options |= ofCentered;
+  end      = 59 - GetExcess();
 
   for (field = 0; field <= JOURNAL_FIELD_COUNT; field ++)
   {
     // A row each, PID last; the arrow or Down opens the list of the values in the journal
     y = 2 + field;
     lines[field] = (field < JOURNAL_FIELD_COUNT) ?
-      new TInputLine(TRect(15, y, 59, y + 1), JOURNAL_VALUE_LENGTH) :
+      new TInputLine(TRect(15, y, end, y + 1), JOURNAL_VALUE_LENGTH) :
       new TInputLine(TRect(15, y, 27, y + 1), PID_LENGTH, new TFilterValidator("0123456789"));
     insert(lines[field]);
     insert(new TLabel(TRect(2, y, 15, y + 1), labels[field], lines[field]));
-    insert(new PickButton(TRect((field < JOURNAL_FIELD_COUNT) ? 59 : 27, y, (field < JOURNAL_FIELD_COUNT) ? 62 : 30, y + 1), lines[field], cmFilterList + field));
+    insert(new PickButton(TRect((field < JOURNAL_FIELD_COUNT) ? end : 27, y, (field < JOURNAL_FIELD_COUNT) ? (end + 3) : 30, y + 1), lines[field], cmFilterList + field));
   }
 
   for (field = 0; field < JOURNAL_FIELD_COUNT; field ++)
@@ -74,8 +87,8 @@ SimpleDialog::SimpleDialog(const JournalFilter& filter, int start) :
 
   SetLine(lines[JOURNAL_FIELD_COUNT], (filter.pid != 0) ? std::to_string(filter.pid) : "");
 
-  line  = new TInputLine(TRect(15, 11, 59, 12), TEXT_LENGTH);
-  modes = new TCheckBoxes(TRect(15, 12, 59, 13),
+  line  = new TInputLine(TRect(15, 11, end, 12), TEXT_LENGTH);
+  modes = new TCheckBoxes(TRect(15, 12, end, 13),
     new TSItem("~N~ot",
     new TSItem("Re~g~ex",
     new TSItem("C~a~se", nullptr))));
@@ -95,7 +108,7 @@ SimpleDialog::SimpleDialog(const JournalFilter& filter, int start) :
   }
 
   // As the rules show them, the letters would take the keys of the labels
-  levels = new TCheckBoxes(TRect(65, 3, 87, 11),
+  levels = new TCheckBoxes(TRect(end + 6, 3, end + 28, 11),
     new TSItem("Emergency",
     new TSItem("Alert",
     new TSItem("Critical",
@@ -107,7 +120,7 @@ SimpleDialog::SimpleDialog(const JournalFilter& filter, int start) :
 
   value = filter.levels;
   insert(levels);
-  insert(new TLabel(TRect(64, 2, 75, 3), "Le~v~els", levels));
+  insert(new TLabel(TRect(end + 5, 2, end + 16, 3), "Le~v~els", levels));
   levels->setData(&value);
 
   // What of the filter this window does not show

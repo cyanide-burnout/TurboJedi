@@ -26,6 +26,7 @@
 #include <set>
 
 #define NAME_LENGTH  65
+#define INPUT_LENGTH 4096  // Of a value or a text of a rule, one from an entry may be long
 
 // The names a field of Source and PID are typed by, the keys of the title first
 static const struct { const char* name; int field; } aliases[] =
@@ -140,7 +141,7 @@ FilterDialog::FilterDialog(const JournalFilter& filter, int start) :
 
   name     = new TInputLine(TRect(9, 2, 23, 3), NAME_LENGTH);
   negation = new TCheckBoxes(TRect(28, 2, 36, 3), new TSItem("not", nullptr));
-  this->value = new TInputLine(TRect(37, 2, 61, 3), JOURNAL_VALUE_LENGTH);
+  this->value = new TInputLine(TRect(37, 2, 61, 3), INPUT_LENGTH);
 
   insert(name);
   insert(new TLabel(TRect(2, 2, 8, 3), "~F~ield", name));
@@ -150,7 +151,7 @@ FilterDialog::FilterDialog(const JournalFilter& filter, int start) :
   insert(new PickButton(TRect(61, 2, 64, 3), this->value, cmFilterValues));
   insert(new TButton(TRect(66, 2, 74, 4), "~A~dd", cmFilterAddField, bfNormal));
 
-  line  = new TInputLine(TRect(9, 4, 35, 5), TEXT_LENGTH);
+  line  = new TInputLine(TRect(9, 4, 35, 5), INPUT_LENGTH);
   modes = new TCheckBoxes(TRect(35, 4, 66, 5),
     new TSItem("not",
     new TSItem("~R~egex",
@@ -259,15 +260,16 @@ Boolean FilterDialog::valid(ushort command)
   uint64_t stamp;
   char text[TIME_LENGTH];
 
-  if (command != cmOK)
+  if ((command != cmOK) &&
+      (command != cmFilterSimple))
   {
     // Cancel goes as it is
     return TDialog::valid(command);
   }
 
   // What is typed and not added goes along, a unit typed and OK work as they always have
-  if ((!addField(true)) ||
-      (!addText(true)))
+  if ((command == cmOK) &&
+      ((!addField(true)) || (!addText(true))))
   {
     return False;
   }
@@ -353,7 +355,7 @@ bool FilterDialog::addField(bool quiet)
   std::string key;
   std::string text;
   std::string match;
-  char data[JOURNAL_VALUE_LENGTH + NAME_LENGTH];
+  char data[INPUT_LENGTH];
 
   name->getData(data);
   key = Trim(data);
@@ -453,7 +455,7 @@ bool FilterDialog::addText(bool quiet)
   ushort checked;
   JournalText text;
   JournalMatcher probe;
-  char data[TEXT_LENGTH];
+  char data[INPUT_LENGTH];
 
   line->getData(data);
   modes->getData(&checked);
@@ -625,7 +627,7 @@ void FilterDialog::pickValue()
   std::set<std::string> running;
   std::map<std::string, std::string> values;
   std::map<std::string, std::string>::iterator item;
-  char data[JOURNAL_VALUE_LENGTH + NAME_LENGTH];
+  char data[INPUT_LENGTH];
 
   name->getData(data);
   key = Trim(data);
