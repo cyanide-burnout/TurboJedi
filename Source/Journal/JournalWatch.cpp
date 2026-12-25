@@ -42,6 +42,7 @@ JournalWatch::JournalWatch()
   self        = -2;
   removal     = -2;
   due         = false;
+  layout      = false;
   journal     = nullptr;
   notifier    = nullptr;
   blind       = false;

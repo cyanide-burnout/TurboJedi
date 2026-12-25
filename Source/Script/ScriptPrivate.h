@@ -257,15 +257,17 @@ void OpenConsole();
 std::vector<int> RoundJournalWatches();
 void DispatchJournalWatches(std::vector<std::string>& errors);
 
-// A watch the user has removed whose plugin has asked to be told by removed() of its options
+// A watch the user has removed, or another layout has taken, whose plugin has asked to be told by removed() of its options
 struct RemovedWatch
 {
   int callback;  // removed() in the registry
   int self;      // The table of the watch there
+  bool layout;   // Gone with the layout it has been of, the user has not removed it
   std::string plugin;
 };
 
 std::vector<RemovedWatch> TakeRemovedWatches();
+void TellRemovedWatches(std::vector<std::string>& errors);
 
 template <Body body, int needed> static int Call(lua_State* state)
 {

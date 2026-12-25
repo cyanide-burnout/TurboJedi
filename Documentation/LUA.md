@@ -890,7 +890,7 @@ turbojedi.timeout(60000, function() job:status('done') job:add('backup of /srv i
 | `key` | what the watch is to the plugin, unique among its watches: a layout finds the window of its lines by it. Without one, by its title and its place among the ones of the same title, which holds while the plugin sets them in the same order. A key taken by another watch of the plugin is an error |
 | `window` | `'current'`, by default: the window of the menu is the window of the watch while it is open; `'new'`: a window of its own, opened when needed |
 | `context` | data a layout keeps to get the watch back, see Layouts below |
-| `removed` | `removed(watch)`, once the user has removed the watch in the list: the plugin forgets it, its methods do nothing anymore. Not called for `watch:remove()` of the plugin, which knows, nor for a watch TurboJedi stops, which stays in the list as failed until the user removes it |
+| `removed` | `removed(watch, layout)`, once the user has removed the watch in the list, or, with `layout` `true`, another layout opened has taken it away, see Layouts below: the plugin forgets it, its methods do nothing anymore. Told of a layout before `on('restore')` gives the watches of that one back, since 0.25; until then of the user alone. Not called for `watch:remove()` of the plugin, which knows, nor for a watch TurboJedi stops, which stays in the list as failed until the user removes it |
 
 `watch()` reads no journal: an option of a filter, `skipped` or `from` is for `watch:follow()` and an error there. A
 line added with an entry goes to that entry in the window of the watch, the one of the menu it has been made in.
@@ -1023,8 +1023,8 @@ end)
 - The lines of the watches are not kept. A plugin that wants its own history keeps it in a file and its name in the
   context.
 - Watches set while a plugin is loaded belong to it and stay when another layout is opened; the ones of actions and
-  callbacks belong to the layout and go with it. A line of a plugin that is not there stays in the list as stopped and
-  goes on into the next layout, until the plugin is back or the line is removed.
+  callbacks belong to the layout and go with it, `removed` of their options tells it. A line of a plugin that is not
+  there stays in the list as stopped and goes on into the next layout, until the plugin is back or the line is removed.
 
 ## Examples
 

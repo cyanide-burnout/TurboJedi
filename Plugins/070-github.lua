@@ -24,9 +24,12 @@ local TIMEOUT = 10                     -- Seconds of a request, a server without
 local COMMAND = 'curl -fsSL ' .. REPOSITORY .. '/raw/HEAD/install.sh | sh'
 local KEYS    = { 'updates', 'announcements', 'checked', 'shown', 'latest', 'announced', 'open' }
 
-local RELEASES      = { url = REPOSITORY .. '/releases.atom', timeout = TIMEOUT }
-local ANNOUNCEMENTS = { url = REPOSITORY:gsub('^https://github%.com/', 'https://api.github.com/repos/') .. '/discussions?per_page=100',
-                        headers = { Accept = 'application/vnd.github+json', ['X-GitHub-Api-Version'] = '2022-11-28' }, timeout = TIMEOUT }
+local API           = REPOSITORY:gsub('^https://github%.com/', 'https://api.github.com/repos/')
+local HEADERS       = { Accept = 'application/vnd.github+json', ['X-GitHub-Api-Version'] = '2022-11-28' }
+
+local RELEASES      = { url = REPOSITORY .. '/releases/latest', headers = { Accept = 'application/json' }, timeout = TIMEOUT }
+local RESERVE       = { url = API .. '/releases/latest', headers = HEADERS, timeout = TIMEOUT }
+local ANNOUNCEMENTS = { url = API .. '/discussions?per_page=100', headers = HEADERS, timeout = TIMEOUT }
 local FEED          = { url = REPOSITORY .. '/discussions/categories/announcements.atom', timeout = TIMEOUT }
 
 local choice  -- updates and announcements, yes or no, of the settings
@@ -35,6 +38,10 @@ local state   -- checked, the time of the last check; shown, the release and the
 local watch   -- GitHub in the list of watches, made when there is something to tell
 local lines   = { }  -- Of the watch by their keys, 'release' and 'announcement N': its text and the number of its line
 local pending = 0    -- Requests of a check on the way
+local again   = false  -- The choice has changed meanwhile, another check comes after this one
+local unsaved = { }  -- choice and state that could not be written: kept here until the exit, the files know nothing of them
+
+local restore  -- The lines of the last check, below
 
 -- Files
 
@@ -49,7 +56,13 @@ local function write(values, options)
   for _, key in ipairs(KEYS) do
     if values[key] then lines[#lines + 1] = key .. '=' .. values[key] end
   end
-  turbojedi.settings(FILE, table.concat(lines, '\n') .. '\n', options)
+  return turbojedi.settings(FILE, table.concat(lines, '\n') .. '\n', options)
+end
+
+local function save()
+  local done, why = write(state, { state = true })
+  unsaved.state   = not done
+  if not done then turbojedi.log('what has been told cannot be kept: ' .. tostring(why)) end
 end
 
 -- Versions and the distribution
@@ -141,16 +154,14 @@ local function system()
   return id .. '-' .. version
 end
 
--- The feed of Atom of the releases, a link of each to its tag
+-- The tag of the latest release, the one install.sh takes: neither a prerelease nor a tag whose packages are not there yet,
+-- both of which the feed of Atom has. The page of the latest release tells it in JSON to one that asks so and has no
+-- limit; the API, which GitHub documents, is asked when the page does not: 60 requests an hour for all behind an address
 
-local function latest(body)
-  local found
-  for link in body:gmatch('<entry>.-<link[^>]-href="([^"]*)".-</entry>') do
-    local tag = link:match('/releases/tag/([^/&]+)$')
-    -- The highest of the tags, so that the order of the feed does not matter
-    if tag and ((not found) or (compare(found, tag) < 0)) then found = tag end
-  end
-  return found
+local function extract(body)
+  local data = cjson.decode(body or '')
+  local tag  = (type(data) == 'table') and data.tag_name
+  return (type(tag) == 'string') and tag:match('^[%w%.%-_+]+$')
 end
 
 -- The discussions of Announcements, which only the maintainers may start, from the API of GitHub: it tells whether one
@@ -238,7 +249,12 @@ local function show(key, text, link, command, how)
   if lines[key] and watch then watch:delete(lines[key].line) end
 
   if not watch then
-    watch = turbojedi.watch({ title = 'GitHub', removed = function() watch = nil lines = { } end })
+    -- Removed by the user it stays away, gone with the layout before it comes back into the one opened
+    watch = turbojedi.watch({ title = 'GitHub', removed = function(_, layout)
+      watch = nil
+      lines = { }
+      if layout then restore() end
+    end })
   end
 
   watch:status(text:match('^[^\n]*'))
@@ -272,22 +288,23 @@ local function judge(tag)
   return table.concat(text, '\n'), tag .. ' ' .. (current or '')
 end
 
--- The line of the release, raised once for a release and a system, read later on, or gone once it is installed
-local function release(tag, how)
+-- The line of the release, raised once for a release and a system, shown the one raised last; read later on, or gone once
+-- it is installed
+local function release(tag, how, shown)
   local text, key = judge(tag)
   if text == '' then return drop('release') end
-  if (how == 'raise') and (key == state.shown) then how = 'quiet' end
+  if (how == 'raise') and (key == shown) then how = 'quiet' end
   show('release', text, REPOSITORY .. '/releases/tag/' .. tag, COMMAND, how)
   return text, key
 end
 
-local function offer(body)
-  local tag = latest(body)
-  if not tag then return end
-  local _, key = release(tag, 'raise')
+local function offer(tag)
+  -- Unticked in Settings while the request has been on the way
+  if (not tag) or (choice.updates ~= 'yes') then return end
+  local _, key = release(tag, 'raise', state.shown)
   state.latest = tag
   state.shown  = key or state.shown
-  write(state, { state = true })
+  save()
 end
 
 -- Every open announcement a line, the new ones raised: three new ones are three lines, the number of the newest is kept
@@ -323,31 +340,67 @@ local function announce(list, how, feed)
 
   state.announced = tostring(last)
   state.open      = cjson.encode(list)
-  write(state, { state = true })
+  save()
   return news
 end
 
 -- What the last check has found, back in the watch on start without going to GitHub, read; what has not been chosen
--- leaves it
-local function restore()
-  local list = cjson.decode(state.open or '')
+-- leaves it. known is the state before another run of TurboJedi has checked: what is new to it is raised here as well
+function restore(known)
+  local list = (choice.announcements == 'yes') and cjson.decode(state.open or '')
+  local last = known and tonumber(known.announced)
+  local open = { }
 
-  if (choice.updates == 'yes') and state.latest then release(state.latest, 'quiet') else drop('release') end
-
-  for key in pairs(lines) do
-    if key:match('^announcement ') and (choice.announcements ~= 'yes') then drop(key) end
+  if (choice.updates == 'yes') and state.latest then
+    release(state.latest, known and 'raise' or 'quiet', known and known.shown)
+  else
+    drop('release')
   end
 
-  if (choice.announcements == 'yes') and (type(list) == 'table') then
-    for _, item in ipairs(list) do
-      local number = (type(item) == 'table') and (type(item.number) == 'number') and math.tointeger(item.number)
-      if number then show('announcement ' .. number, 'Announcement: ' .. clean(item.title), tostring(item.link), nil, 'quiet') end
+  for _, item in ipairs((type(list) == 'table') and list or { }) do
+    local number = (type(item) == 'table') and (type(item.number) == 'number') and math.tointeger(item.number)
+    if number then
+      local key = 'announcement ' .. number
+      local new = known and (number > (last or 0)) and (last or (age(item.created) <= FRESH))
+      open[key] = true
+      show(key, 'Announcement: ' .. clean(item.title), tostring(item.link), nil, new and 'raise' or 'quiet')
     end
+  end
+
+  for key in pairs(lines) do
+    if key:match('^announcement ') and (not open[key]) then drop(key) end
+  end
+end
+
+-- The files read again: another run of TurboJedi may have checked meanwhile, its news are told in this one as well
+local function refresh()
+  local known = state
+
+  if not unsaved.choice then choice = read(FILE) end
+  if not unsaved.state then state = read(FILE, { state = true }) end
+  if not known then return end
+
+  for _, key in ipairs({ 'shown', 'latest', 'announced', 'open' }) do
+    if known[key] ~= state[key] then return restore(known) end
   end
 end
 
 -- The check of the day, the answers come later; a failure keeps quiet but for a line of the console, no way out is usual
 -- for a server
+
+local check
+
+-- The day is over a day after the answers, a check the exit has cut off is made again on the next start. A failure
+-- counts as well, a machine without a way out is not asked again before a day is over
+local function conclude()
+  state.checked = tostring(os.time())
+  save()
+
+  if again then
+    again = false
+    check(true)
+  end
+end
 
 -- A request to a function, counted while on the way; a request that has not begun is never answered, it is not counted
 -- either, or no check would come until TurboJedi is started again
@@ -358,9 +411,15 @@ local function request(query, take, fail)
     if done then return end
     done    = true
     pending = pending - 1
-    if code == 200 then return take(body) end
-    turbojedi.log(query.url .. ': ' .. (code and ('GitHub has answered with HTTP ' .. code) or (tostring(body) .. ', ' .. tostring(more))))
-    if fail then fail() end
+
+    if code == 200 then
+      take(body)
+    else
+      turbojedi.log(query.url .. ': ' .. (code and ('GitHub has answered with HTTP ' .. code) or (tostring(body) .. ', ' .. tostring(more))))
+      if fail then fail() end
+    end
+
+    if pending == 0 then conclude() end
   end
 
   pending = pending + 1
@@ -368,33 +427,44 @@ local function request(query, take, fail)
   if not handle then finish(nil, how, why) end
 end
 
-local function check(force)
-  if pending > 0 then return end
-
-  -- Another run of TurboJedi may have checked meanwhile, its answer counts for this one as well
-  choice = read(FILE)
-  state  = read(FILE, { state = true })
-
-  if ((choice.updates ~= 'yes') and (choice.announcements ~= 'yes')) or
-     ((not force) and (os.time() - (tonumber(state.checked) or 0) < DAY)) then
+function check(force)
+  if pending > 0 then
+    again = again or force
     return
   end
 
-  -- A failure counts as well, a machine without a way out is not asked again before a day is over
-  state.checked = tostring(os.time())
-  write(state, { state = true })
+  refresh()
 
-  if choice.updates == 'yes' then request(RELEASES, offer) end
+  if ((choice.updates ~= 'yes') and (choice.announcements ~= 'yes')) or
+     ((not force) and ((os.time() - (tonumber(state.checked) or 0)) < DAY)) then
+    return
+  end
+
+  if choice.updates == 'yes' then
+    local function turn() request(RESERVE, function(body) offer(extract(body)) end) end
+
+    request(RELEASES, function(body)
+      local tag = extract(body)
+      if tag then return offer(tag) end
+      turbojedi.log(RELEASES.url .. ': the answer cannot be read')
+      turn()
+    end, turn)
+  end
 
   if choice.announcements == 'yes' then
+    -- Unticked in Settings while a request has been on the way, its answer is not wanted any more
+    local function take(list, feed)
+      if choice.announcements == 'yes' then announce(list, 'raise', feed) end
+    end
+
     local function fall()
       turbojedi.log('the announcements come from the feed, which does not tell a closed one')
-      request(FEED, function(body) announce(scan(body), 'raise', true) end)
+      request(FEED, function(body) take(scan(body), true) end)
     end
 
     request(ANNOUNCEMENTS, function(body)
       local list = gather(body)
-      if list then return announce(list, 'raise') end
+      if list then return take(list) end
       turbojedi.log(ANNOUNCEMENTS.url .. ': the answer cannot be read')
       fall()
     end, fall)
@@ -424,8 +494,14 @@ local function ask(first)
   choice.updates       = chosen[1] and 'yes' or 'no'
   choice.announcements = chosen[2] and 'yes' or 'no'
 
+  local done, why = write(choice)
+  unsaved.choice  = not done
+
+  if not done then
+    turbojedi.message('The choice holds until TurboJedi is closed, it cannot be kept: ' .. tostring(why), 'GitHub')
+  end
+
   -- A choice just made is checked at once, whenever the last check has been
-  write(choice)
   restore()
   check(true)
 end
@@ -435,8 +511,7 @@ local function choose()
     return turbojedi.message('There is no directory of settings to keep the choice in', 'GitHub')
   end
 
-  choice = read(FILE)
-  state  = read(FILE, { state = true })
+  refresh()
   ask(false)
 end
 
@@ -460,7 +535,7 @@ local function start()
     choice.updates = old.startup
     state.checked  = state.checked or old.checked
     state.shown    = state.shown or old.shown
-    write(state, { state = true })
+    save()
   end
 
   ask(true)
@@ -470,7 +545,12 @@ end
 
 local function update()
   local code, body, more = turbojedi.fetch(RELEASES)
-  local tag = (code == 200) and latest(body)
+  local tag = (code == 200) and extract(body)
+
+  if code and (not tag) then
+    code, body, more = turbojedi.fetch(RESERVE)
+    tag = (code == 200) and extract(body)
+  end
 
   if not code then
     return turbojedi.message('Cannot check for updates: ' .. tostring(more or body), 'GitHub')
@@ -480,7 +560,7 @@ local function update()
     return turbojedi.message('Cannot check for updates: GitHub has answered with HTTP ' .. code, 'GitHub')
   end
 
-  state = read(FILE, { state = true })
+  refresh()
 
   local text, key = release(tag)
 
@@ -491,7 +571,7 @@ local function update()
 
   state.latest = tag
   state.shown  = key
-  write(state, { state = true })
+  save()
 
   local link  = REPOSITORY .. '/releases/tag/' .. tag
   local index = turbojedi.message(text ..
@@ -524,7 +604,7 @@ local function listen()
     return turbojedi.message('Cannot check for announcements: GitHub has answered with HTTP ' .. code, 'GitHub')
   end
 
-  state = read(FILE, { state = true })
+  refresh()
 
   local news = announce(list, nil, note ~= '')
   local text = { }

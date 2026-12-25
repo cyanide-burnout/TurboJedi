@@ -700,6 +700,16 @@ static bool RunCallback(int callback, const std::string& name, const std::functi
   return done;
 }
 
+// removed(watch, layout) of the watches gone: their methods do nothing anymore, the plugins forget them; freed by the next
+// round
+void TellRemovedWatches(std::vector<std::string>& errors)
+{
+  for (const RemovedWatch& removed : TakeRemovedWatches())
+  {
+    RunCallback(removed.callback, removed.plugin, [&removed] (lua_State* state) { lua_rawgeti(state, LUA_REGISTRYINDEX, removed.self); lua_pushboolean(state, removed.layout); return 2; }, errors);
+  }
+}
+
 void DispatchPluginEvents()
 {
   int callback;
@@ -863,12 +873,7 @@ void DispatchPluginEvents()
     luaL_unref(state, LUA_REGISTRYINDEX, callback);
   }
 
-  for (const RemovedWatch& removed : TakeRemovedWatches())
-  {
-    // Its methods do nothing anymore, the plugin forgets it; freed by the next round
-    RunCallback(removed.callback, removed.plugin, [&removed] (lua_State* state) { lua_rawgeti(state, LUA_REGISTRYINDEX, removed.self); return 1; }, errors);
-  }
-
+  TellRemovedWatches(errors);
   DispatchJournalWatches(errors);
 
   if (!errors.empty())

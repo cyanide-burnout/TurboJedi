@@ -245,8 +245,8 @@ written the same way in `Source/Journal/JournalHighlighter.cpp`.
 TurboJedi itself never goes to the network. `070-github.lua`, a plugin of the package, asks the repository on GitHub
 the build comes from, once a day while TurboJedi is open and only what you have chosen:
 
-- **updates**: the latest release, told about when it is newer than this build, or when the package is built for another
-  distribution than the system has become after an upgrade;
+- **updates**: the latest release, the one the install script takes, told about when it is newer than this build, or when
+  the package is built for another distribution than the system has become after an upgrade;
 - **announcements**: the open discussions of Announcements, which only the authors of TurboJedi start: a release, a
   survey, the plans. They come from the API of GitHub, which tells a closed one and answers an address without a token
   60 times an hour; a check asks it once. When it does not answer, the feed of Atom of Announcements does, which tells
@@ -255,7 +255,8 @@ the build comes from, once a day while TurboJedi is open and only what you have 
 Each is a line of the watch GitHub, F12, there as long as it holds: the release until it is installed, an announcement
 until it is closed. A new one brings the list of watches up with a bell and a notification of the terminal, the first
 check only for the announcements of the last 30 days; the next start puts the lines back from what the last check has
-found, read, without going to GitHub. Enter on a line copies the address, or the command of the install script for a
+found, read, without going to GitHub. What another TurboJedi of yours has found is told in this one as well, within an
+hour. Enter on a line copies the address, or the command of the install script for a
 release. Check for updates and Check for announcements of the Plugins menu ask at once and answer in a dialog,
 whatever has been chosen, Copy URL and Copy command in the one of a newer release; Settings... of github there asks again what to check. A check of the day that has failed tells why in the console, Plugins →
 Console.

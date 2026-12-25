@@ -131,7 +131,8 @@ class JournalWatch
     int callback;          // Of the engine in the registry of Lua, LUA_NOREF without
     int self;              // Its table there, the same in every callback
     int removal;           // Of removed() of its options, LUA_NOREF without
-    bool due;              // The user has removed it, removed() is called once no dialog is open
+    bool due;              // Removed not by its plugin, removed() is called once no dialog is open
+    bool layout;           // Another layout has taken it away, not the user
 
   private:
 

@@ -290,7 +290,7 @@ int AddJournalWatch(lua_State* state)
 
   lua_pop(state, 1);
 
-  // Told when the user removes the watch in the list, not when the plugin does
+  // Told when the user removes the watch in the list or another layout takes it away, not when the plugin does
   lua_pushliteral(state, "removed");
   type = lua_rawget(state, 1);
   lua_pop(state, 1);
@@ -950,7 +950,8 @@ bool RemovePluginWatch(int number)
   return true;
 }
 
-// The watches the user has removed whose plugins have yet to be told: removed() of each, its table and its plugin
+// The watches the user or a layout has removed whose plugins have yet to be told: removed() of each, its table and its
+// plugin
 std::vector<RemovedWatch> TakeRemovedWatches()
 {
   std::vector<RemovedWatch> list;
@@ -960,7 +961,7 @@ std::vector<RemovedWatch> TakeRemovedWatches()
     if (watch.second->due)
     {
       watch.second->due = false;
-      list.push_back({ watch.second->removal, watch.second->self, watch.second->plugin });
+      list.push_back({ watch.second->removal, watch.second->self, watch.second->layout, watch.second->plugin });
     }
   }
 
@@ -1093,7 +1094,9 @@ void DropWorkspaceWatches()
     if ((!watch.second->global) &&
         (watch.second->state != WATCH_REMOVED))
     {
-      // Of the layout that goes, with their lines
+      // Of the layout that goes, with their lines; their plugins are told before the watches of the next one are back
+      watch.second->due    = (watch.second->removal != LUA_NOREF);
+      watch.second->layout = true;
       DropJournalWatch(watch.first);
     }
   }
@@ -1198,6 +1201,9 @@ void RestorePluginWatches(const std::vector<std::string>& lines, const std::vect
   {
     return;
   }
+
+  // The plugins forget the watches of the layout before, or they would take the ones coming back for the same
+  TellRemovedWatches(errors);
 
   for (const std::string& line : lines)
   {
