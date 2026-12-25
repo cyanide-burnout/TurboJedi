@@ -64,8 +64,10 @@ local function trace(entry, text)
     { 'History',          function() turbojedi.open { matches = unit, text = text } end },
     { 'Mark history',     function()
                             local entries, stopped = turbojedi.query { matches = unit, text = text, limit = 1000 }
-                            local count = turbojedi.mark(entries, { clear = true })
-                            if stopped or (count < #entries) then
+                            local count, reason = turbojedi.mark(entries, { clear = true })
+                            if not count then
+                              turbojedi.message(reason)
+                            elseif stopped or (count < #entries) then
                               turbojedi.message(('Marked %d of %d entries with %s%s'):format(count, #entries, text,
                                 stopped and (', there may be more: the reading has stopped by ' .. stopped) or ', the rest are not in the window'))
                             end

@@ -26,7 +26,8 @@ local function single(item)
   local matches = unit and { _SYSTEMD_UNIT = unit } or (name and { SYSLOG_IDENTIFIER = name })
 
   if matches and item.__CURSOR then
-    local before = turbojedi.query({ matches = matches, before = item.__CURSOR, limit = CONTEXT })
+    local before, stopped = turbojedi.query({ matches = matches, before = item.__CURSOR, limit = CONTEXT })
+    if stopped == 'cancel' then return end
 
     for _, earlier in ipairs(before or { }) do
       -- From the newest back: each goes in front
@@ -55,6 +56,7 @@ end
 -- too many
 function M.errors()
   local found, stopped = turbojedi.query({ window = true, priority = 'err', limit = ERRORS })
+  if stopped == 'cancel' then return end
   if #found == 0 then
     return turbojedi.message('No errors in the window' .. ((stopped and stopped ~= 'limit') and (', the reading has stopped by ' .. stopped) or ''), 'Arrakis')
   end
@@ -71,7 +73,8 @@ function M.ask()
   local question = turbojedi.input('~Q~uestion about the journal of the window')
   if (not question) or (not question:find('%S')) then return end
 
-  local found = turbojedi.query({ window = true, limit = ERRORS })
+  local found, stopped = turbojedi.query({ window = true, limit = ERRORS })
+  if stopped == 'cancel' then return end
   local items = { }
   for position = #found, 1, -1 do items[#items + 1] = found[position] end
 

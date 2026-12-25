@@ -21,10 +21,10 @@ local QUIET  = 600  -- Seconds of silence an address leaves the list after
 local NAMES  = 3    -- User names shown, the rest are counted
 
 -- One try may come in several lines: Invalid user and Failed ... for invalid user are one, the closing lines only tell the
--- user and the time
-local ATTEMPT = [=[^(?:Invalid user (?<user>\S*) from|Failed \S+ for (?!invalid user )(?<valid>\S+) from) (?<address>\S+) port]=]
-local TOUCH   = [=[^(?:Connection closed by|Disconnected from|error: maximum authentication attempts exceeded for) (?:authenticating |invalid )?(?:user )?(?<user>\S*) (?:from )?(?<address>[0-9a-fA-F:.]+) port]=]
-local LOGIN   = [=[^Accepted \S+ for (?<user>\S+) from (?<address>\S+) port]=]
+-- user and the time. The name is of the one who tries and may hold another address: the last one of the line is taken
+local ATTEMPT = [=[^(?:Invalid user (?<user>.*) from|Failed \S+ for (?!invalid user )(?<valid>.+) from) (?<address>[0-9a-fA-F:.]{2,45}(?:%\w+)?) port \d+(?: ssh2(?:: .*)?)?$]=]
+local TOUCH   = [=[^(?:Connection closed by|Disconnected from|error: maximum authentication attempts exceeded for) (?:authenticating |invalid )?(?:user )?(?<user>.*?)(?: from)? (?<address>[0-9a-fA-F:.]{2,45}(?:%\w+)?) port \d+(?: ssh2)?(?: \[preauth\])?$]=]
+local LOGIN   = [=[^Accepted \S+ for (?<user>.+) from (?<address>[0-9a-fA-F:.]{2,45}(?:%\w+)?) port \d+(?: ssh2(?:: .*)?)?$]=]
 local LOGOUT  = [=[^Disconnected from user \S+ \S+ port]=]  -- The end of a session that has logged in, not a try
 
 -- Times in the zone the user has chosen for the watches, UTC or local; os.date() before TurboJedi had date()

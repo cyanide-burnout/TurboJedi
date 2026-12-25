@@ -135,10 +135,12 @@ local reported = M.reported
 -- of the window has not all of them
 local function mark(ids)
   local cursors, oldest = { }, nil
+  local seen = { }  -- An entry may be of several bookmarks
 
   for _, id in ipairs(ids) do
     for _, entry in ipairs(query('SELECT cursor, time FROM entries WHERE bookmark = ?', id)) do
-      cursors[#cursors + 1] = entry.cursor
+      if not seen[entry.cursor] then cursors[#cursors + 1] = entry.cursor end
+      seen[entry.cursor] = true
       oldest = math.min(oldest or entry.time, entry.time)
     end
   end

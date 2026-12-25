@@ -4,8 +4,9 @@
 
 -- Addresses of an entry: one item for each, its route, lookup, whois, ping, path or a copy are chosen there; they only look
 
--- IPv4, or IPv6 in full or with ::, not a time such as 12:34:56
-local ADDRESS = [[(?<![\w.:])(?<address>(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?)(?![\w.:])]]
+-- IPv4, or IPv6 in full or with ::, not a time such as 12:34:56. A port or the end of a sentence may follow, ::ffff:
+-- may be before IPv4
+local ADDRESS = [[(?:(?<![\w.:])|(?<=::ffff:))(?<address>(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)|(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?)(?![\w:]|\.\d))]]
 
 local function valid(address)
   local a, b, c, d = address:match('^(%d+)%.(%d+)%.(%d+)%.(%d+)$')

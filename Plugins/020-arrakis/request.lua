@@ -68,6 +68,23 @@ local function listing(engine, items)
   return table.concat(lines, '\n')
 end
 
+-- Bytes of an entry that are not UTF-8 become ?: the service would refuse the whole request for them
+local function clean(text)
+  local parts = { }
+  local start = 1
+
+  while true do
+    local length, bad = utf8.len(text, start)
+    if length then break end
+    parts[#parts + 1] = text:sub(start, bad - 1)
+    parts[#parts + 1] = '?'
+    start = bad + 1
+  end
+
+  parts[#parts + 1] = text:sub(start)
+  return table.concat(parts)
+end
+
 -- The request of the format of the service: the instructions and the messages so far, the last one of the user or the
 -- results of tools. tools are the ones the model may call, { name, description, parameters } of JSON Schema; last
 -- tells it to answer without them once it has had its share
@@ -110,7 +127,7 @@ function M.send(engine, system, messages, tools, last)
     if tools then body.tools, body.tool_choice = offered, last and 'none' or 'auto' end
   end
 
-  return { url = engine.url, method = 'POST', headers = headers, body = cjson.encode(body), timeout = engine.timeout }
+  return { url = engine.url, method = 'POST', headers = headers, body = clean(cjson.encode(body)), timeout = engine.timeout }
 end
 
 -- The messages that give the results of the calls back, one text for each call: Anthropic takes them in one message of

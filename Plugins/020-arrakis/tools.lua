@@ -470,7 +470,9 @@ local function answered(job, answer)
     if (not holder) or (length <= SHORTEST) then break end
 
     -- A character is a byte at least, the excess and the ellipsis go with as many
-    holder[key] = request.clip(holder[key], math.max(SHORTEST, length - (#text - budget) - 4))
+    local shorter = request.clip(holder[key], math.max(SHORTEST, length - (#text - budget) - 4))
+    if shorter == holder[key] then break end
+    holder[key] = shorter
     text = json.encode(rendered(value, sample, most))
   end
 

@@ -28,8 +28,9 @@ end
 
 turbojedi.log('status, ban and unban by fail2ban-client')
 
--- IPv4, or IPv6 in full or with ::, not a time such as 12:34:56
-local ADDRESS = [[(?<![\w.:])(?<address>(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?)(?![\w.:])]]
+-- IPv4, or IPv6 in full or with ::, not a time such as 12:34:56. A port or the end of a sentence may follow, ::ffff:
+-- may be before IPv4
+local ADDRESS = [[(?:(?<![\w.:])|(?<=::ffff:))(?<address>(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)|(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?)(?![\w:]|\.\d))]]
 
 -- The pattern finds the form, an address is told by its values
 local function valid(address)
@@ -161,6 +162,26 @@ local function check(address)
   turbojedi.message(text, 'fail2ban')
 end
 
+-- The address of the own SSH session: sudo leaves SSH_CLIENT out, a shell before it has it
+local function client()
+  local own = (os.getenv('SSH_CLIENT') or ''):match('^(%S+)')
+  local pid = 'self'
+
+  while (not own) and pid and (pid ~= '0') do
+    local file = io.open('/proc/' .. pid .. '/environ', 'rb')
+    if file then
+      own = ('\0' .. (file:read('a') or '')):match('\0SSH_CLIENT=([^%s\0]+)')
+      file:close()
+    end
+
+    local status = io.open('/proc/' .. pid .. '/status')
+    pid = status and status:read('a'):match('\nPPid:%s+(%d+)')
+    if status then status:close() end
+  end
+
+  return own and (own:gsub('^::ffff:(%d+%.)', '%1'))
+end
+
 local function ban(address, jail)
   local list = jails()
 
@@ -175,9 +196,9 @@ local function ban(address, jail)
   end
 
   local warning = ''
-  local client  = (os.getenv('SSH_CLIENT') or ''):match('^(%S+)')
+  local mine    = client()
 
-  if client == address then
+  if mine and ((mine == address) or (mine:find(':') and address:find(':') and (expand(mine) == expand(address)))) then
     warning = '\n\nThis is the address of your own SSH session!'
   end
 

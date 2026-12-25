@@ -137,6 +137,19 @@ local function engine(common, section, name, files, where)
   return settings
 end
 
+-- The home of root, and whether a path is in a directory
+local function root()
+  for line in io.lines('/etc/passwd') do
+    local home = line:match('^[^:]*:[^:]*:0:[^:]*:[^:]*:([^:]+)')
+    if home then return home end
+  end
+  return '/root'
+end
+
+local function inside(path, directory)
+  return path:sub(1, #directory + 1) == directory .. '/'
+end
+
 -- The engines of the files, or nil when there is no file. Each place in turn, the system first: its arrakis.conf, then
 -- the files of its arrakis.d in the order of their names, the numbers before them tell it; an installer drops a file of
 -- its own there and takes it away again, arrakis.conf of the user is not touched. The lines of arrakis.conf before a
@@ -149,21 +162,28 @@ local function load()
   local places    = { M.SYSTEM, user }
   local files     = { }
   local used      = { }
+  local foreign   = { }    -- Of a user under sudo, by the place
   local sectioned = false  -- An arrakis.conf with a [name]: its lines before are of every engine only
 
   if sudo then
     -- The user who has run sudo, not root, has set up the engine
-    user = sudo.home .. '/.config/turbojedi/arrakis.conf'
-    places[#places + 1] = user
+    local own = sudo.home .. '/.config/turbojedi/arrakis.conf'
+
+    -- sudo -E keeps the home of the user: the place is not of root then
+    if not inside(user, root()) then foreign[user] = true end
+    if user ~= own then places[#places + 1] = own end
+
+    user         = own
+    foreign[own] = true
   end
 
-  for index, place in ipairs(places) do
+  for _, place in ipairs(places) do
     local folder = place:gsub('%.conf$', '.d')
     local names, reason = { }, nil
 
     if turbojedi.list then names, reason = turbojedi.list(folder, '*.conf') end
 
-    files[#files + 1] = { path = place, foreign = sudo and (index == 3) }
+    files[#files + 1] = { path = place, foreign = foreign[place] }
 
     if not names then
       -- One that cannot be read leaves out its files, not the engines of the others
@@ -171,7 +191,7 @@ local function load()
     end
 
     for _, name in ipairs(names or { }) do
-      files[#files + 1] = { path = folder .. '/' .. name, own = named(name), foreign = sudo and (index == 3) }
+      files[#files + 1] = { path = folder .. '/' .. name, own = named(name), foreign = foreign[place] }
     end
   end
 
@@ -312,6 +332,11 @@ end
 function M.trust(settings)
   if settings.trusted then return true end
   if not turbojedi.confirm(('The entries go to %s, another machine. Send them?'):format(settings.host)) then return false end
+
+  -- Every engine of that url, as the next run takes them
+  for _, engine in ipairs(M.engines or { }) do
+    if engine.url == settings.url then engine.trusted = true end
+  end
 
   settings.trusted = true
   state.trusted[#state.trusted + 1] = settings.url

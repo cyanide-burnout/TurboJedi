@@ -14,7 +14,8 @@
 -- Authorization: Bearer for ntfy or any hook behind one. The file holds a secret: chmod 600
 
 local FORMATS = { slack = true, discord = true, telegram = true, ntfy = true }
-local LIMIT   = 3500  -- Characters of a message, Telegram takes 4096, Discord 2000 in content
+local LIMITS  = { discord = 1900 }  -- Characters of a message, Discord takes 2000 in content
+local LIMIT   = 3500                -- Of the rest, Telegram takes 4096
 
 -- The settings, nil when there are none or they are wrong
 local function load()
@@ -101,9 +102,11 @@ local function told(code, answer, more, what)
 end
 
 local function send(text, what)
-  if (utf8.len(text) or #text) > LIMIT then
+  local limit = LIMITS[settings.format] or LIMIT
+
+  if (utf8.len(text) or #text) > limit then
     -- Cut between the characters
-    text = text:sub(1, (utf8.len(text) and utf8.offset(text, LIMIT + 1) or (LIMIT + 1)) - 1) .. '\n...'
+    text = text:sub(1, (utf8.len(text) and utf8.offset(text, limit + 1) or (limit + 1)) - 1) .. '\n...'
   end
 
   turbojedi.fetch(request(text), told, what)

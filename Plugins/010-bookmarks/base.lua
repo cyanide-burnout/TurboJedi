@@ -172,10 +172,12 @@ function M.open()
   base = handle
   base:busy_timeout(3000)
 
-  local version = M.query('PRAGMA user_version')[1]
+  -- A damaged file raises an error here, nothing is read from it later
+  local asked, rows = pcall(M.query, 'PRAGMA user_version')
+  local version     = asked and rows[1] and rows[1].user_version
 
-  if (base:exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = DELETE;') ~= sqlite.OK) or
-     ((version.user_version < VERSION) and (base:exec(SCHEMA .. ('PRAGMA user_version = %d;'):format(VERSION)) ~= sqlite.OK)) then
+  if (not version) or (base:exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = DELETE;') ~= sqlite.OK) or
+     ((version < VERSION) and (base:exec(SCHEMA .. ('PRAGMA user_version = %d;'):format(VERSION)) ~= sqlite.OK)) then
     failure = ('the base %s cannot be made ready: %s'):format(path, base:errmsg())
     base:close()
     base = nil
@@ -183,8 +185,8 @@ function M.open()
     return nil, failure
   end
 
-  if version.user_version > VERSION then
-    failure = ('the base %s is of a newer TurboJedi, version %d of the schema'):format(path, version.user_version)
+  if version > VERSION then
+    failure = ('the base %s is of a newer TurboJedi, version %d of the schema'):format(path, version)
     base:close()
     base = nil
     return nil, failure

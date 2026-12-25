@@ -76,6 +76,11 @@ local function left(file)
   return (tonumber(file.values.expires) or 0) - now()
 end
 
+-- Seconds before the end the token is renewed, half of its life for a short one
+local function early(file)
+  return math.min(EARLY, (file.life or (2 * EARLY)) // 2)
+end
+
 local renew
 
 -- The renewal at its time, before the token ends, or again soon after a failure
@@ -83,7 +88,7 @@ local function schedule(file, seconds)
   if file.timer then file.timer:cancel() end
   if not file.values.refresh_token then return end
 
-  seconds = seconds or math.max(0, left(file) - EARLY)
+  seconds = seconds or math.max(file.life and RETRY or 0, left(file) - early(file))
   file.timer = turbojedi.timeout(seconds * 1000, function() renew(file) end)
 end
 
@@ -109,11 +114,21 @@ local function take(file, lock, code, body)
   if not code then
     failure = ('no answer from %s: %s'):format(file.values.token_url, tostring(body))
   elseif (code ~= 200) or (not decoded) or (type(data) ~= 'table') or (type(data.access_token) ~= 'string') then
-    local reason = decoded and (type(data) == 'table') and (data.error_description or data.error) or tostring(body):sub(1, 200)
-    failure = ('%s has not renewed the token, %d: %s'):format(file.values.token_url, code, tostring(reason))
+    -- The error is a word, or a table of its code and message
+    local answer = decoded and (type(data) == 'table') and data or { }
+    local word   = answer.error
+    local told   = answer.error_description
 
-    if decoded and (type(data) == 'table') and (type(data.error) == 'string') and
-       (data.error:match('invalid') or data.error:match('expired') or data.error:match('reused')) then
+    if type(word) == 'table' then
+      told = told or word.message
+      word = (type(word.code) == 'string') and word.code or word.type
+    end
+
+    word    = (type(word) == 'string') and word or ''
+    told    = (type(told) == 'string') and told or ((word ~= '') and word or tostring(body):sub(1, 200))
+    failure = ('%s has not renewed the token, %d: %s'):format(file.values.token_url, code, told)
+
+    if word:match('invalid') or word:match('expired') or word:match('reused') then
       -- The token of renewal is no more: only a new sign-in helps
       failure = failure .. '; sign in again by arrakis-chatgpt.py of TurboJedi'
       file.dead = true
@@ -122,10 +137,16 @@ local function take(file, lock, code, body)
     file.values.access_token  = data.access_token
     file.values.refresh_token = (type(data.refresh_token) == 'string') and data.refresh_token or file.values.refresh_token
     file.values.id_token      = (type(data.id_token) == 'string') and data.id_token or file.values.id_token
-    file.values.expires       = tostring(now() + (tonumber(data.expires_in) or 3600))
+    file.life                 = math.max(0, math.floor(tonumber(data.expires_in) or 3600))
+    file.values.expires       = tostring(now() + file.life)
 
     local done, reason = write(file)
-    if not done then failure = ('the renewed token is not kept: %s'):format(tostring(reason)) end
+    file.unsaved = not done
+
+    if not done then
+      -- This run has it alone, the one of the file is no more: written again soon
+      turbojedi.log(('the renewed token is not kept: %s'):format(tostring(reason)), { problem = true })
+    end
   end
 
   lock:unlock()
@@ -138,7 +159,7 @@ local function take(file, lock, code, body)
   end
 
   file.failure = nil
-  schedule(file)
+  schedule(file, file.unsaved and RETRY or nil)
   return true
 end
 
@@ -149,7 +170,7 @@ renew = function(file, wait)
 
   if not lock then
     -- Taken away, by arrakis-chatgpt.py --remove for one: nothing to renew till a sign-in puts it back, notify() tells it
-    if (reason ~= 'busy') and (not read(file)) then
+    if (reason ~= 'busy') and (not file.unsaved) and (not read(file)) then
       if file.timer then file.timer:cancel() end
       return nil, file.failure
     end
@@ -162,10 +183,13 @@ renew = function(file, wait)
     return nil, (reason == 'busy') and 'another run of TurboJedi renews the token, try again in a moment' or reason
   end
 
+  -- A renewed token that could not be written goes to the file first
+  if file.unsaved then file.unsaved = not write(file) end
+
   -- Renewed by another run meanwhile, or signed in anew
-  if read(file) and (left(file) > EARLY) then
+  if (file.unsaved or read(file)) and (left(file) > early(file)) then
     lock:unlock()
-    schedule(file)
+    schedule(file, file.unsaved and RETRY or nil)
     return true
   end
 
@@ -207,7 +231,8 @@ function M.add(engine)
     local notice, reason = turbojedi.notify(file.name, { state = true }, function()
       -- Renewed by another run or by this one, or signed in anew: its timer follows the new end
       if read(file) then
-        file.dead = nil
+        file.dead    = nil
+        file.unsaved = nil
         schedule(file)
       end
     end)
