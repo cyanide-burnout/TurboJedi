@@ -441,6 +441,13 @@ void ShowActions(JournalView* view, const std::string& cursor, TPoint where, boo
     arguments = lua_tointeger(state, -1);
     lua_pop(state, 1);
 
+    if (!lua_checkstack(state, arguments + 8))
+    {
+      ShowErrors({ name + ": too many values for an action" });
+      lua_settop(state, base);
+      return;
+    }
+
     for (index = 1; index <= arguments; index ++)
     {
       lua_rawgeti(state, -1 - index, index);
@@ -561,6 +568,13 @@ void RunPluginMenu(int index, JournalView* view, const JournalFilter& filter)
   lua_getfield(state, base + 3, "n");
   arguments = lua_tointeger(state, -1);
   lua_pop(state, 1);
+
+  if (!lua_checkstack(state, arguments + 8))
+  {
+    ShowErrors({ name + ": too many values for an action" });
+    lua_settop(state, base);
+    return;
+  }
 
   for (int number = 1; number <= arguments; number ++)
   {

@@ -69,6 +69,7 @@ class WatchLogView : public TView
     TScrollBar* bar;
 
     void move(int index);
+    void roll(int step);
     void open(JournalWatch* watch, uint64_t line, const JournalPosition& entry);
 };
 

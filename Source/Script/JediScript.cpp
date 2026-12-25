@@ -142,9 +142,15 @@ static int PrintConsole(lua_State* state)
 
   for (int index = 1; index <= count; index ++)
   {
-    value = luaL_tolstring(state, index, &length);
+    // __tostring of a value may raise an error, before there is a text to lose
+    luaL_tolstring(state, index, nullptr);
+    lua_replace(state, index);
+  }
+
+  for (int index = 1; index <= count; index ++)
+  {
+    value = lua_tolstring(state, index, &length);
     text += ((index > 1) ? "\t" : "") + std::string(value, length);
-    lua_pop(state, 1);
   }
 
   LogConsole(plugin.empty() ? std::string("lua") : plugin, text, false);

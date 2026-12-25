@@ -607,6 +607,17 @@ static void DropJournalWatch(int number)
   }
 }
 
+void ForgetPluginWatches(const std::string& name)
+{
+  for (const std::pair<const int, std::unique_ptr<JournalWatch>>& watch : journals)
+  {
+    if (watch.second->plugin == name)
+    {
+      DropJournalWatch(watch.first);
+    }
+  }
+}
+
 int RemoveJournalWatch(lua_State* state)
 {
   DropJournalWatch(GetHandle(state));
@@ -1250,6 +1261,15 @@ void RestorePluginWatches(const std::vector<std::string>& lines, const std::vect
     lua_getfield(state, base + 1, "time");
     lua_setfield(state, -2, "time");
 
+    if (lua_getfield(state, -1, "cursor") == LUA_TNIL)
+    {
+      // It has not followed a journal, nil instead of the table
+      lua_replace(state, -2);
+      lua_pushnil(state);
+    }
+
+    lua_pop(state, 1);
+
     // The window the watch has gone to its entries in, by the number of its journal in the layout, and its own journal
     lua_getfield(state, base + 1, "window");
     number = lua_tointeger(state, -1);
@@ -1262,10 +1282,17 @@ void RestorePluginWatches(const std::vector<std::string>& lines, const std::vect
     phase  = PHASE_RESTORE;
     plugin = name;
     origin = ((number >= 1) && (number <= (int)windows.size())) ? windows[number - 1] : nullptr;
+    number = serial;
 
     if (lua_pcall(state, 2, 0, base + 3) != LUA_OK)
     {
       errors.push_back(name + ": " + GetError(state));
+
+      if (number == serial)
+      {
+        // It has made none, the next layout saved has the watch still
+        KeepPluginWatch(name, line, "plugin " + name + " has failed to restore it");
+      }
     }
 
     phase  = PHASE_IDLE;

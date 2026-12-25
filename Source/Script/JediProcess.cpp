@@ -42,6 +42,7 @@
 #define OUTPUT_LIMIT    100000             // Lines a window of output keeps, the oldest go
 #define POLL_RUNNING    20                 // Milliseconds between looks at a running command
 #define POLL_BACKGROUND 200
+#define STOP_WAIT       500                // Milliseconds a command killed has to end, TurboJedi does not wait for longer
 #define SPIN_INTERVAL   250                // Milliseconds a turn of the sign of a running command takes
 
 #define STREAM_INHERIT  -1  // Of TurboJedi, for a command on the terminal
@@ -231,13 +232,29 @@ static std::string FormatElapsed(int64_t milliseconds)
   return text;
 }
 
+static std::vector<pid_t> leftovers;  // Killed and not ended: of sudo, which belongs to root, or stuck in the kernel
+
 static void Stop(pid_t process)
 {
   int status;
+  pid_t result;
+  int64_t deadline;
 
   // Its whole group goes, whatever it has started included
   kill(-process, SIGKILL);
-  while ((waitpid(process, &status, 0) < 0) && (errno == EINTR));
+  deadline = GetMilliseconds() + STOP_WAIT;
+
+  while ((((result = waitpid(process, &status, WNOHANG)) == 0) || ((result < 0) && (errno == EINTR))) &&
+         (GetMilliseconds() < deadline))
+  {
+    poll(nullptr, 0, POLL_RUNNING);
+  }
+
+  if (result == 0)
+  {
+    // It ends by itself, on the closed pipe for one; PollBackground() takes it then
+    leftovers.push_back(process);
+  }
 }
 
 std::string QuoteArguments(const std::vector<std::string>& arguments)
@@ -321,6 +338,8 @@ bool PollBackground(std::vector<std::string>& reports)
   JediOutcome outcome;
   std::vector<BackgroundCommand>::iterator command;
 
+  leftovers.erase(std::remove_if(leftovers.begin(), leftovers.end(), [&status] (pid_t process) { return waitpid(process, &status, WNOHANG) != 0; }), leftovers.end());
+
   command = commands.begin();
 
   while (command != commands.end())
@@ -362,7 +381,7 @@ bool PollBackground(std::vector<std::string>& reports)
     command = commands.erase(command);
   }
 
-  return !commands.empty();
+  return (!commands.empty()) || (!leftovers.empty());
 }
 
 // Capture
@@ -553,9 +572,22 @@ JediOutcome CaptureCommand(const std::vector<std::string>& arguments, int timeou
   if (!capture.ended)
   {
     // Cancelled or out of time, what it has written so far is kept
-    kill(-capture.process, SIGKILL);
+    capture.step(0);
+  }
 
-    while (!capture.step(POLL_RUNNING));
+  if (!capture.ended)
+  {
+    Stop(capture.process);
+
+    for (int index = 0; index < 2; index ++)
+    {
+      if (capture.handles[index] >= 0)
+      {
+        // What it has written last
+        Drain(capture.handles[index], (index == 0) ? capture.output : capture.errors, CAPTURE_LIMIT);
+        close(capture.handles[index]);
+      }
+    }
   }
 
   output = std::move(capture.output);
@@ -608,8 +640,10 @@ void OutputView::put(const std::string& line)
 
   if (lines.size() > OUTPUT_LIMIT)
   {
-    lines.erase(lines.begin());
-    tints.erase(tints.begin());
+    // The oldest go, a part at once: every line moved for each new one would take longer than the command writes
+    lines.erase(lines.begin(), lines.begin() + OUTPUT_LIMIT / 10);
+    tints.erase(tints.begin(), tints.begin() + OUTPUT_LIMIT / 10);
+    scrollTo(delta.x, std::max(0, delta.y - OUTPUT_LIMIT / 10));
   }
 
   width = std::max<int>(limit.x, strwidth(lines.back()));
@@ -758,15 +792,15 @@ OutputWindow::OutputWindow(const TRect& bounds, const std::string& line, pid_t p
 
 OutputWindow::~OutputWindow()
 {
+  if (handle >= 0)
+  {
+    ::close(handle);
+  }
+
   if (process != 0)
   {
     // Closed while it runs
     Stop(process);
-  }
-
-  if (handle >= 0)
-  {
-    ::close(handle);
   }
 }
 
@@ -947,9 +981,11 @@ JediOutcome RunTerminal(const std::vector<std::string>& arguments)
 {
   int result;
   int status;
+  char code[8];
   char character;
   pid_t process;
   ssize_t length;
+  std::string line;
   JediOutcome outcome;
   struct sigaction ignore {};
   struct sigaction interrupt;
@@ -957,7 +993,14 @@ JediOutcome RunTerminal(const std::vector<std::string>& arguments)
 
   TProgram::application->suspend();
 
-  printf("\n$ %s\n", QuoteArguments(arguments).c_str());
+  for (char symbol : QuoteArguments(arguments))
+  {
+    // An argument may come from an entry, a sequence of the terminal in it must not reach the terminal
+    snprintf(code, sizeof(code), (((unsigned char)symbol < ' ') || (symbol == '\x7f')) ? "\\x%02x" : "%c", (unsigned char)symbol);
+    line += code;
+  }
+
+  printf("\n$ %s\n", line.c_str());
   fflush(stdout);
 
   // As system() does: Ctrl-C and Ctrl-\ are for the command, it runs in the group of the terminal

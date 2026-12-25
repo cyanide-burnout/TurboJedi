@@ -11,6 +11,7 @@ extern "C"
 
 #include <math.h>
 #include <errno.h>
+#include <locale.h>
 #include <stdio.h>
 #include <ctype.h>
 #include <string.h>
@@ -120,8 +121,16 @@ static bool WriteValue(lua_State* state, int index, int depth, std::set<const vo
 
       // Read back as a float, not as an integer
       snprintf(number, sizeof(number), "%.17g", (double)lua_tonumber(state, index));
-      text += number;
-      text += (strpbrk(number, ".eEn") == nullptr) ? ".0" : "";
+      part = number;
+
+      if ((length = part.find(localeconv()->decimal_point)) != std::string::npos)
+      {
+        // The locale may have a comma there
+        part.replace(length, strlen(localeconv()->decimal_point), ".");
+      }
+
+      text += part;
+      text += (part.find_first_of(".eEn") == std::string::npos) ? ".0" : "";
       return true;
 
     case LUA_TSTRING:
@@ -406,6 +415,11 @@ static bool ReadValue(lua_State* state, const std::string& text, size_t& positio
     }
     else
     {
+      if ((start = value.find('.')) != std::string::npos)
+      {
+        value.replace(start, 1, localeconv()->decimal_point);
+      }
+
       number = strtod(value.c_str(), &end);
 
       if (*end == '\0')

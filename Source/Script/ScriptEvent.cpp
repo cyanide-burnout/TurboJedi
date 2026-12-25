@@ -504,11 +504,20 @@ int CancelRequest(lua_State* state)
   return 0;
 }
 
+void ForgetPluginEvents(const std::string& name)
+{
+  for (int number : FindPluginHandles(watches, name))  DropWatch(state, number);
+  for (int number : FindPluginHandles(timers, name))   DropTimer(state, number);
+  for (int number : FindPluginHandles(notices, name))  DropNotice(state, number);
+  for (int number : FindPluginHandles(requests, name)) DropRequest(state, number);
+}
+
 int PollPlugins(bool paused)
 {
   int64_t now;
   int64_t wait;
   int64_t end;
+  bool calling;
   bool pending;
   JournalWatch* watch;
   JournalWatchState before;
@@ -563,10 +572,13 @@ int PollPlugins(bool paused)
 
   PollFetches(0);
 
+  // Read whatever else there is, its descriptor wakes the loop until it has been
+  calling = PollDBus();
+
   if ((!watches.empty()) ||
       (!notices.empty()) ||
       (HasFetches()) ||
-      (PollDBus()))
+      (calling))
   {
     // Looked at again before long, nothing wakes the loop for them
     wait = POLL_INTERVAL;
@@ -658,8 +670,8 @@ bool HasPluginEvents()
 }
 
 // A callback in the phase of events with the arguments push gives, its error goes to the errors with its plugin; false when
-// it has failed
-static bool RunCallback(int callback, const std::string& name, const std::function<int(lua_State*)>& push, std::vector<std::string>& errors)
+// it has failed. The name is a copy, the callback may remove the handle it is of
+static bool RunCallback(int callback, std::string name, const std::function<int(lua_State*)>& push, std::vector<std::string>& errors)
 {
   int base;
   int count;
@@ -678,6 +690,13 @@ static bool RunCallback(int callback, const std::string& name, const std::functi
   lua_getfield(state, base + 2, "n");
   extra = lua_tointeger(state, -1);
   lua_pop(state, 1);
+
+  if (!lua_checkstack(state, extra + 8))
+  {
+    errors.push_back(name + ": too many values for a callback");
+    lua_settop(state, base);
+    return false;
+  }
 
   for (int index = 2; index <= extra; index ++)
   {

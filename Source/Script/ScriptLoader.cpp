@@ -19,8 +19,8 @@ static std::map<std::string, std::string> archives;  // Of the plugins of an arc
 
 // Root runs only what root alone can change: the file and every directory up to /, links resolved. The group may write
 // when it is root or staff, which Debian gives /usr/local so that its members install there: root runs what they put
-// to /usr/local/bin anyway
-static bool CheckTrust(const std::string& path, std::string& reason)
+// to /usr/local/bin anyway. The place checked is the one to read: a link on the way may be changed right after
+static bool CheckTrust(const std::string& path, std::string& place, std::string& reason)
 {
   gid_t staff;
   size_t slash;
@@ -28,6 +28,8 @@ static bool CheckTrust(const std::string& path, std::string& reason)
   struct group* group;
   struct stat status;
   char resolved[PATH_MAX];
+
+  place = path;
 
   if (geteuid() != 0)
   {
@@ -44,7 +46,8 @@ static bool CheckTrust(const std::string& path, std::string& reason)
     return false;
   }
 
-  part = resolved;
+  part  = resolved;
+  place = resolved;
 
   for (;;)
   {
@@ -72,10 +75,36 @@ static bool CheckTrust(const std::string& path, std::string& reason)
   }
 }
 
+static bool ReadResourceFile(const std::string& path, std::string& text, std::string& reason);
+
+// The file of the place compiled onto the stack under the name of its path, or the error
+static int LoadFile(const std::string& path, const std::string& place)
+{
+  std::string text;
+  std::string reason;
+
+  if (place == path)
+  {
+    return luaL_loadfile(state, path.c_str());
+  }
+
+  if (!ReadResourceFile(place, text, reason))
+  {
+    lua_pushlstring(state, reason.data(), reason.size());
+    return LUA_ERRFILE;
+  }
+
+  // The first line of a script may tell its interpreter
+  text = ((!text.empty()) && (text[0] == '#')) ? ("--" + text) : text;
+
+  return luaL_loadbuffer(state, text.data(), text.size(), ("@" + path).c_str());
+}
+
 // A module of a file as a searcher gives it, the loader and the path, or why root does not take it; 0 and the file told
 // as missing when it is not there
 static int FindModule(lua_State* state, const std::string& path, std::string& missing)
 {
+  std::string place;
   std::string reason;
 
   if (access(path.c_str(), R_OK) != 0)
@@ -84,13 +113,13 @@ static int FindModule(lua_State* state, const std::string& path, std::string& mi
     return 0;
   }
 
-  if (!CheckTrust(path, reason))
+  if (!CheckTrust(path, place, reason))
   {
     lua_pushlstring(state, reason.data(), reason.size());
     return 1;
   }
 
-  if (luaL_loadfile(state, path.c_str()) != LUA_OK)
+  if (LoadFile(path, place) != LUA_OK)
   {
     return Fail(state, "error loading module '%s' from file '%s':\n\t%s", lua_tostring(state, 1), path.c_str(), lua_tostring(state, -1));
   }
@@ -288,6 +317,7 @@ int GetResource(lua_State* state)
 {
   lua_Debug caller;
   std::string name;
+  std::string real;
   std::string text;
   std::string place;
   std::string reason;
@@ -317,8 +347,8 @@ int GetResource(lua_State* state)
     {
       place = folder.second + "/" + name;
 
-      if ((!CheckTrust(place, reason)) ||
-          (!ReadResourceFile(place, text, reason)))
+      if ((!CheckTrust(place, real, reason)) ||
+          (!ReadResourceFile(real, text, reason)))
       {
         lua_pushnil(state);
         lua_pushlstring(state, reason.data(), reason.size());
@@ -334,8 +364,8 @@ int GetResource(lua_State* state)
   {
     if (source.compare(0, archive.second.size() + 1, archive.second + ":") == 0)
     {
-      if ((!CheckTrust(archive.second, reason)) ||
-          (!ReadResourceArchive(archive.second, name, text, reason)))
+      if ((!CheckTrust(archive.second, real, reason)) ||
+          (!ReadResourceArchive(real, name, text, reason)))
       {
         lua_pushnil(state);
         lua_pushlstring(state, reason.data(), reason.size());
@@ -388,7 +418,7 @@ static std::string GetPluginName(const std::string& file)
 
 // A plugin of an archive: its modules into package.preload, and init.lua at the root of it compiled onto the stack, or
 // the error; nothing of the archive is kept
-static int LoadPluginArchive(const std::string& path, const std::string& name)
+static int LoadPluginArchive(const std::string& place, const std::string& path, const std::string& name)
 {
   int code;
   int result;
@@ -401,7 +431,7 @@ static int LoadPluginArchive(const std::string& path, const std::string& name)
   zip_uint64_t total;
   zip_stat_t status;
 
-  if ((archive = zip_open(path.c_str(), ZIP_RDONLY, &code)) == nullptr)
+  if ((archive = zip_open(place.c_str(), ZIP_RDONLY, &code)) == nullptr)
   {
     zip_error_init_with_code(&error, code);
     lua_pushfstring(state, "%s: %s", path.c_str(), zip_error_strerror(&error));
@@ -453,6 +483,30 @@ static int LoadPluginArchive(const std::string& path, const std::string& name)
   // Only read, nothing to write back
   zip_discard(archive);
   return result;
+}
+
+// A list of the registry as long as it was before a plugin that has failed to load
+static void CutList(const char* name, size_t length)
+{
+  size_t index;
+
+  lua_getfield(state, LUA_REGISTRYINDEX, name);
+
+  for (index = lua_rawlen(state, -1); index > length; index --)
+  {
+    lua_pushnil(state);
+    lua_rawseti(state, -2, index);
+  }
+
+  lua_pop(state, 1);
+}
+
+static void ForgetPluginRestorer(const std::string& name)
+{
+  lua_getfield(state, LUA_REGISTRYINDEX, RESTORERS);
+  lua_pushnil(state);
+  lua_setfield(state, -2, name.c_str());
+  lua_pop(state, 1);
 }
 
 // The modules of a plugin that has failed to load, compiled from its archive or loaded by its init.lua so far: neither
@@ -528,9 +582,11 @@ void LoadPluginFiles(const std::string& directory, std::vector<std::string>& err
 {
   DIR* folder;
   int result;
+  size_t items;
   size_t handlers;
   std::string main;
   std::string path;
+  std::string real;
   std::string reason;
   struct dirent* item;
   struct stat status;
@@ -643,7 +699,7 @@ void LoadPluginFiles(const std::string& directory, std::vector<std::string>& err
       continue;
     }
 
-    if (!CheckTrust(main, reason))
+    if (!CheckTrust(main, real, reason))
     {
       errors.push_back(reason);
       continue;
@@ -660,19 +716,21 @@ void LoadPluginFiles(const std::string& directory, std::vector<std::string>& err
 
     lua_getfield(state, LUA_REGISTRYINDEX, HANDLERS);
     handlers = lua_rawlen(state, -1);
+    lua_getfield(state, LUA_REGISTRYINDEX, MENUS);
+    items    = lua_rawlen(state, -1);
     lua_settop(state, 0);
     lua_pushcfunction(state, Trace);
 
     if (HasSuffix(file.first, ".zip"))
     {
       archives[plugin] = path;
-      result           = LoadPluginArchive(path, plugin);
+      result           = LoadPluginArchive(real, path, plugin);
     }
     else
     {
       // The modules of a folder are found from now on, init.lua may require them already
       if (main != path) folders[plugin] = path;
-      result = luaL_loadfile(state, main.c_str());
+      result = LoadFile(main, real);
     }
 
     // The name of the plugin goes to its file as ..., the way require() gives a module its name: init.lua requires its
@@ -687,6 +745,13 @@ void LoadPluginFiles(const std::string& directory, std::vector<std::string>& err
     {
       errors.push_back(GetError(state));
       lua_settop(state, 0);
+      CutList(HANDLERS, handlers);
+      CutList(NAMES, handlers);
+      CutList(MENUS, items);
+      ForgetPluginRestorer(plugin);
+      ForgetPluginEvents(plugin);
+      ForgetPluginCalls(plugin);
+      ForgetPluginWatches(plugin);
       ForgetPluginMethods(plugin);
       ForgetPluginModules(plugin);
       folders.erase(plugin);

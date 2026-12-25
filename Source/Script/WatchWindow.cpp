@@ -515,6 +515,62 @@ void WatchLogView::move(int index)
   drawView();
 }
 
+// The wheel: the rows go, the cursor with them once its line would leave the window
+void WatchLogView::roll(int step)
+{
+  int index;
+  int first;
+  int last;
+  JournalWatch* watch;
+  std::vector<WatchRow> rows;
+
+  if (((watch = FindPluginWatch(number)) == nullptr) ||
+      ((rows = ArrangeRows(watch)).empty()))
+  {
+    return;
+  }
+
+  top   = std::clamp(top + step, 0, std::max(0, (int)rows.size() - size.y));
+  first = -1;
+  last  = -1;
+
+  for (index = 0; index < (int)rows.size(); index ++)
+  {
+    if (watch->lines[rows[index].line].number == chosen)
+    {
+      first = (first < 0) ? index : first;
+      last  = index;
+    }
+  }
+
+  if ((step > 0) &&
+      (first < top))
+  {
+    // The first line that begins in the window
+    for (index = top; (index < (int)rows.size()) && (rows[index].start != 0); index ++);
+
+    if ((index < (int)rows.size()) &&
+        (index < (top + size.y)))
+    {
+      chosen = watch->lines[rows[index].line].number;
+    }
+  }
+
+  if ((step < 0) &&
+      (last >= (top + size.y)))
+  {
+    // The last line that ends in the window
+    for (index = top + size.y - 1; (index > top) && (rows[index].line == rows[index + 1].line); index --);
+
+    if (rows[index].line != rows[index + 1].line)
+    {
+      chosen = watch->lines[rows[index].line].number;
+    }
+  }
+
+  drawView();
+}
+
 // Enter or a double click on a line: the action the plugin has given it, or the entry of it in a window. The lines may
 // change under the action, the plugin adds and removes them
 void WatchLogView::open(JournalWatch* watch, uint64_t line, const JournalPosition& entry)
@@ -531,6 +587,8 @@ void WatchLogView::open(JournalWatch* watch, uint64_t line, const JournalPositio
 void WatchLogView::draw()
 {
   int y;
+  int low;
+  int high;
   int first;
   int last;
   int index;
@@ -581,7 +639,10 @@ void WatchLogView::draw()
     }
   }
 
-  top = std::clamp(top, std::max(0, last - (size.y - 1)), std::max(0, first));
+  // The whole line in the window, or a part of it that fills the window when the line is higher
+  low  = std::max(0, last - (size.y - 1));
+  high = std::max(0, first);
+  top  = std::clamp(top, std::min(low, high), std::max(low, high));
 
   // The widest row of the watch, the window shows them from the columns scrolled away on
   widest = 0;
@@ -647,6 +708,7 @@ void WatchLogView::draw()
 void WatchLogView::handleEvent(TEvent& event)
 {
   ushort key;
+  int last;
   int index;
   int count;
   JournalWatch* watch;
@@ -692,6 +754,11 @@ void WatchLogView::handleEvent(TEvent& event)
   index = std::find_if(rows.begin(), rows.end(), [this, watch] (const WatchRow& row) { return watch->lines[row.line].number == chosen; }) - rows.begin();
   line  = std::find_if(watch->lines.begin(), watch->lines.end(), [this] (const JournalWatchLine& item) { return item.number == chosen; });
 
+  for (last = index; ((last + 1) < count) && (watch->lines[rows[last + 1].line].number == chosen); last ++)
+  {
+    // To the last row of the line under the cursor
+  }
+
   if (event.what == evMouseDown)
   {
     TPoint where = makeLocal(event.mouse.where);
@@ -714,8 +781,7 @@ void WatchLogView::handleEvent(TEvent& event)
 
   if (event.what == evMouseWheel)
   {
-    top = std::clamp(top + ((event.mouse.wheel == mwDown) ? 3 : (event.mouse.wheel == mwUp) ? -3 : 0), 0, std::max(0, count - size.y));
-    drawView();
+    roll((event.mouse.wheel == mwDown) ? 3 : (event.mouse.wheel == mwUp) ? -3 : 0);
     clearEvent(event);
     return;
   }
@@ -747,18 +813,52 @@ void WatchLogView::handleEvent(TEvent& event)
   switch (key)
   {
     case kbUp:
+      if (top > index)
+      {
+        // Of a line higher than the window
+        top --;
+        drawView();
+        break;
+      }
+
       // To the first row of the line before
       while ((index > 0) && (index < count) && (watch->lines[rows[index - 1].line].number == chosen)) index --;
       move(index - 1);
       break;
 
     case kbDown:
-      while ((index + 1 < count) && (watch->lines[rows[index + 1].line].number == chosen)) index ++;
-      move(index + 1);
+      if ((top + size.y) <= last)
+      {
+        top ++;
+        drawView();
+        break;
+      }
+
+      move(last + 1);
       break;
 
-    case kbPgUp:  move(index - size.y);  break;
-    case kbPgDn:  move(index + size.y);  break;
+    case kbPgUp:
+      if (top > index)
+      {
+        top = std::max(index, top - size.y);
+        drawView();
+        break;
+      }
+
+      move(index - size.y);
+      break;
+
+    case kbPgDn:
+      if ((top + size.y) <= last)
+      {
+        top += size.y;
+        drawView();
+        break;
+      }
+
+      move(std::max(index + size.y, last + 1));
+      break;
+
     case kbHome:  move(0);               break;
     case kbEnd:   move(count - 1);       break;
 
@@ -861,10 +961,12 @@ void WatchLogWindow::handleEvent(TEvent& event)
   }
 
   if ((event.what == evBroadcast) &&
-      (event.message.command == cmJournalWatchesChanged) &&
+      ((event.message.command == cmJournalWatchesChanged) || (event.message.command == cmJournalPoll)) &&
+      (TProgram::application->TopView() == TProgram::application) &&
       (FindPluginWatch(view->number) == nullptr))
   {
-    // The watch has been removed, its lines with it
+    // The watch has been removed, its lines with it; after a dialog over this window, which goes back to it, or of the
+    // action of a line, which is still inside of it
     close();
     return;
   }

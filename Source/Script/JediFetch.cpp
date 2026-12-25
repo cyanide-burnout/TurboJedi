@@ -6,7 +6,9 @@
 #include "JediFetch.h"
 
 #include <ctype.h>
+#include <signal.h>
 #include <string.h>
+#include <strings.h>
 
 #include <map>
 
@@ -94,8 +96,58 @@ static size_t WriteHeader(char* data, size_t size, size_t count, void* context)
   return length;
 }
 
+// libcurl writes to a connection the other side has closed: SIGPIPE of it must not take TurboJedi along, the commands
+// started keep the usual one
+class PipeGuard
+{
+  public:
+
+    PipeGuard()
+    {
+      struct sigaction ignore {};
+
+      ignore.sa_handler = SIG_IGN;
+      sigaction(SIGPIPE, &ignore, &previous);
+    }
+
+    ~PipeGuard()
+    {
+      sigaction(SIGPIPE, &previous, nullptr);
+    }
+
+  private:
+
+    struct sigaction previous;
+};
+
+// The machine itself, which no proxy of the environment answers for
+static bool IsLoopback(const std::string& url)
+{
+  CURLU* parts;
+  char* text;
+  std::string host;
+
+  if ((parts = curl_url()) == nullptr)
+  {
+    return false;
+  }
+
+  if ((curl_url_set(parts, CURLUPART_URL, url.c_str(), 0) == CURLUE_OK) &&
+      (curl_url_get(parts, CURLUPART_HOST, &text, 0) == CURLUE_OK))
+  {
+    host = text;
+    curl_free(text);
+  }
+
+  curl_url_cleanup(parts);
+
+  return (strcasecmp(host.c_str(), "localhost") == 0) || (host.compare(0, 4, "127.") == 0) || (host == "[::1]") || (host == "::1");
+}
+
 static void Drop(std::map<int, Transfer>::iterator transfer)
 {
+  PipeGuard guard;
+
   curl_multi_remove_handle(multi, transfer->second.easy);
   curl_easy_cleanup(transfer->second.easy);
   curl_slist_free_all(transfer->second.list);
@@ -156,6 +208,12 @@ bool StartFetch(int number, const JediRequest& request, std::string& error)
   curl_easy_setopt(easy, CURLOPT_REDIR_PROTOCOLS, (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS));
 #endif
 
+  if ((!request.socket.empty()) ||
+      (IsLoopback(request.url)))
+  {
+    curl_easy_setopt(easy, CURLOPT_NOPROXY, "*");
+  }
+
   if (!request.socket.empty())
   {
     // Redirects go there as well
@@ -197,6 +255,7 @@ void PollFetches(int wait)
   int left;
   char* context;
   CURLMsg* message;
+  PipeGuard guard;
 
   if (transfers.empty())
   {
@@ -288,6 +347,8 @@ void CloseFetches()
 
   if (multi != nullptr)
   {
+    PipeGuard guard;
+
     curl_multi_cleanup(multi);
     multi = nullptr;
   }

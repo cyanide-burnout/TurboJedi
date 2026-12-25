@@ -185,6 +185,7 @@ static void PushOutcome(lua_State* state, const JediOutcome& outcome)
 int Execute(lua_State* state)
 {
   int timeout;
+  double seconds;
   std::string mode;
   std::string output;
   std::string errors;
@@ -244,8 +245,9 @@ int Execute(lua_State* state)
 
     if (lua_rawget(state, 2) == LUA_TNUMBER)
     {
-      // Seconds, zero waits for as long as it takes
-      timeout = std::max<int>(0, lua_tointeger(state, -1));
+      // Seconds, zero waits for as long as it takes, a part of one is a whole one
+      seconds = ceil(lua_tonumber(state, -1));
+      timeout = (seconds > 0) ? (int)std::min<double>(seconds, INT_MAX) : 0;
     }
 
     lua_pop(state, 1);
@@ -350,6 +352,9 @@ static int NextMatch(lua_State* state)
 int Matches(lua_State* state)
 {
   std::string error;
+
+  // The flags may be left out, what is pushed must not take their place
+  lua_settop(state, 3);
 
   if (GetExpression(state, 2, 3, error) == nullptr)
   {

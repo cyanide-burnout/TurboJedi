@@ -424,6 +424,13 @@ int PushDBusValue(lua_State* state, sd_bus_message* message)
             return (result < 0) ? result : -EBADMSG;
           }
 
+          if ((lua_type(state, -2) == LUA_TNUMBER) &&
+              (isnan(lua_tonumber(state, -2))))
+          {
+            // No key of a table, Lua raises an error for it
+            return -EBADMSG;
+          }
+
           lua_rawset(state, -3);
 
           if ((result = sd_bus_message_exit_container(message)) < 0)
@@ -733,6 +740,11 @@ int CancelInvocation(lua_State* state)
 {
   DropInvocation(state, GetHandle(state));
   return 0;
+}
+
+void ForgetPluginCalls(const std::string& name)
+{
+  for (int number : FindPluginHandles(invocations, name)) DropInvocation(state, number);
 }
 
 // services { bus = ..., prefix = ... }: the names on the bus that have an owner, with the owner

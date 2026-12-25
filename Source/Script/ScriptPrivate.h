@@ -48,6 +48,7 @@ extern "C" int luaopen_lsqlite3(lua_State* state);
 #endif
 
 #include <grp.h>
+#include <math.h>
 #include <ctype.h>
 #include <poll.h>
 #include <errno.h>
@@ -170,6 +171,24 @@ extern bool changed;      // Watches have changed, their windows and the status 
 extern int serial;
 extern std::map<std::string, JournalExpression> expressions;
 extern std::map<std::pair<std::string, std::string>, PluginMethod> descriptions;  // Of on('invoke') by plugin and name
+
+// Numbers of the handles of a plugin
+template <typename Item> static std::vector<int> FindPluginHandles(const std::map<int, Item>& items, const std::string& name)
+{
+  std::vector<int> numbers;
+
+  for (const std::pair<const int, Item>& item : items)
+  {
+    if (item.second.plugin == name) numbers.push_back(item.first);
+  }
+
+  return numbers;
+}
+
+// What a plugin that has failed to load has set so far goes with it
+void ForgetPluginEvents(const std::string& name);
+void ForgetPluginCalls(const std::string& name);
+void ForgetPluginWatches(const std::string& name);
 
 int Fail(lua_State* state, const char* format, ...);
 int Trace(lua_State* state);
