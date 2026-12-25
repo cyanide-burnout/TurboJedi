@@ -122,5 +122,7 @@ jobs:
             count ++    { print text }
                         { text = $0 }
             END         { if (count) print text }' CHANGELOG.md > notes.md
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "TurboJedi ${TAG#v}" --notes-file notes.md --generate-notes
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "TurboJedi ${TAG#v}" --notes-file notes.md --generate-notes --draft
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          # Seen with all of its packages only, an update looked for meanwhile would find none
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

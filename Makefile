@@ -3,7 +3,7 @@ SOURCE      := Source
 TURBOVISION := Import/tvision
 LUACJSON    := Import/lua-cjson
 LSQLITE3    := Import/lsqlite3
-PREFIX      := $(DESTDIR)/usr/local
+PREFIX      := /usr/local
 
 # Components of the sources, each in a folder of its own: a header is included by its name alone from any of them
 DIRECTORIES := Main Journal Timeline Dialog Script Service
@@ -240,7 +240,7 @@ build: $(OBJECTS)
 
 # The policy of the bus goes to /usr/share of a package, dbus does not read /usr/local/share: an installation of its own
 # puts it to /etc. POLICY= names another directory
-POLICY ?= $(if $(filter %/usr,$(PREFIX)),$(PREFIX)/share/dbus-1/system.d,$(DESTDIR)/etc/dbus-1/system.d)
+POLICY ?= $(if $(filter %/usr,$(PREFIX)),$(DESTDIR)$(PREFIX)/share/dbus-1/system.d,$(DESTDIR)/etc/dbus-1/system.d)
 
 # dbus-daemon before 1.13.12 knows no send_destination_prefix and refuses the whole file: the one of compat goes in its
 # place where the dbus-daemon of the build is older. dbus-broker knows it, a machine without dbus-daemon takes the full
@@ -256,17 +256,17 @@ RENAMED := 010-systemd.lua 020-network.lua 030-coredump.lua 040-fail2ban.lua 050
 # stay otherwise
 
 install:
-	rm -f $(addprefix $(PREFIX)/share/$(EXECUTABLE)/plugins/,$(RENAMED))
-	install -D -m 755 $(EXECUTABLE) $(PREFIX)/bin/$(EXECUTABLE)
-	install -D -m 644 $(EXECUTABLE).1 $(PREFIX)/share/man/man1/$(EXECUTABLE).1
-	install -D -m 644 -t $(PREFIX)/share/$(EXECUTABLE)/plugins Plugins/*.lua
-	cd Plugins && for folder in */; do [ -d "$$folder" ] && [ "$$folder" != Examples/ ] && rm -rf "$(PREFIX)/share/$(EXECUTABLE)/plugins/$$folder"; done; true
+	rm -f $(addprefix $(DESTDIR)$(PREFIX)/share/$(EXECUTABLE)/plugins/,$(RENAMED))
+	install -D -m 755 $(EXECUTABLE) $(DESTDIR)$(PREFIX)/bin/$(EXECUTABLE)
+	install -D -m 644 $(EXECUTABLE).1 $(DESTDIR)$(PREFIX)/share/man/man1/$(EXECUTABLE).1
+	install -D -m 644 -t $(DESTDIR)$(PREFIX)/share/$(EXECUTABLE)/plugins Plugins/*.lua
+	cd Plugins && for folder in */; do [ -d "$$folder" ] && [ "$$folder" != Examples/ ] && rm -rf "$(DESTDIR)$(PREFIX)/share/$(EXECUTABLE)/plugins/$$folder"; done; true
 	cd Plugins && find . -mindepth 2 -type f ! -path './Examples/*' | while read -r file; do \
-	  install -D -m 644 "$$file" "$(PREFIX)/share/$(EXECUTABLE)/plugins/$$file"; done
-	install -D -m 644 -t $(PREFIX)/share/$(EXECUTABLE)/examples Plugins/Examples/*.lua
+	  install -D -m 644 "$$file" "$(DESTDIR)$(PREFIX)/share/$(EXECUTABLE)/plugins/$$file"; done
+	install -D -m 644 -t $(DESTDIR)$(PREFIX)/share/$(EXECUTABLE)/examples Plugins/Examples/*.lua
 	install -D -m 644 $(POLICY_FILE) $(POLICY)/me.burnaway.TurboJedi.conf
 	sed "s|^VERSION = 'unknown'|VERSION = '$(VERSION)'|" $(EXECUTABLE)-mcp.py > $(EXECUTABLE)-mcp.py.installed
-	install -D -m 755 $(EXECUTABLE)-mcp.py.installed $(PREFIX)/bin/$(EXECUTABLE)-mcp.py
+	install -D -m 755 $(EXECUTABLE)-mcp.py.installed $(DESTDIR)$(PREFIX)/bin/$(EXECUTABLE)-mcp.py
 	rm -f $(EXECUTABLE)-mcp.py.installed
 
 # The package goes next to the directory of the project, as dpkg-buildpackage puts it,

@@ -191,6 +191,19 @@ Recall()
   true
 }
 
+# The same of this run, before anything is downloaded: --remove takes away what a run stopped halfway has left
+Record()
+{
+  {
+    echo "model $NAME"
+    echo "port $PORT"
+    echo "server $SERVER"
+    echo "unit $SERVICE"
+    [ -n "$DROP" ] && echo "engine $DROP/$ENGINE"
+    true
+  } > "$STATE"
+}
+
 # Whether the service of a run before runs: a model that has never started gives no memory back
 Running()
 {
@@ -492,7 +505,7 @@ then
   while [ "$PORT" -lt 8100 ]
   do
     STATUS=0
-    curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/" || STATUS=$?
+    curl --noproxy '*' -s -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/" || STATUS=$?
     [ "$STATUS" -eq 7 ] && break
     PORT=$((PORT + 1))
   done
@@ -510,7 +523,11 @@ echo
 [ -n "$DRY" ] && exit 0
 Ask "Set it up? [y/N]" || Fail "nothing done"
 
+# The service is of a user of its own, the plugin of any: they read what root sets up whatever its umask is
+[ "$(id -u)" -ne 0 ] || umask 022
+
 mkdir -p "$BASE/models"
+Record
 
 if [ -n "$BREW" ]
 then
@@ -647,28 +664,21 @@ then
   } > "$DROP/$ENGINE"
 fi
 
-{
-  echo "model $NAME"
-  echo "port $PORT"
-  echo "server $SERVER"
-  echo "unit $SERVICE"
-  [ -n "$DROP" ] && echo "engine $DROP/$ENGINE"
-  true
-} > "$STATE"
+Record
 
 # A check: the model is loaded and answers a request of the API the plugin uses
 
 Say "waits for llama-server to load $NAME"
 WAIT=0
 
-until curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/health"
+until curl --noproxy '*' -fs -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/health"
 do
   WAIT=$((WAIT + 2))
   [ "$WAIT" -lt 600 ] || Fail "llama-server has not come up on port $PORT in ten minutes"
   sleep 2
 done
 
-ANSWER=$(curl -fs --max-time 300 -H 'Content-Type: application/json' \
+ANSWER=$(curl --noproxy '*' -fs --max-time 300 -H 'Content-Type: application/json' \
   -d "{\"model\":\"$NAME\",\"messages\":[{\"role\":\"user\",\"content\":\"Answer with one word: ready\"}],\"max_tokens\":16}" \
   "http://127.0.0.1:$PORT/v1/chat/completions") || Fail "llama-server does not answer a request on port $PORT"
 
