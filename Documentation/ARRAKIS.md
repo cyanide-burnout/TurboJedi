@@ -233,9 +233,6 @@ days otherwise. What it does with the entries besides is in the
 [terms of the API](https://ai.google.dev/gemini-api/terms), which differ for a free key and a paid one. The entries go to
 Google, so the first request asks, as for any other machine.
 
-The format is made by the documentation of Google and has not been tried with a key yet: tell in the
-[issues](https://github.com/cyanide-burnout/TurboJedi/issues) how it works for you.
-
 ## Ollama Cloud
 
 The models Ollama serves on ollama.com, the large open ones, answer a request of the API of OpenAI with a key of your
