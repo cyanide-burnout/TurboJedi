@@ -12,8 +12,8 @@ Language models work with it both ways:
 
 - **TurboJedi asks a model itself.** Arrakis, a client of LLMs built in, explains the entries you mark, the errors of a
   window or a pile of bookmarks: what has happened, the likely root cause, what to check, and answers your questions about
-  it in a conversation. Any service of the API of OpenAI or of Anthropic does: llama.cpp, Ollama, vLLM or the model of
-  your Mac with nothing leaving your network, or OpenAI and Anthropic with a key. It can record what a large model answers on
+  it in a conversation. Any service of the API of OpenAI, Anthropic or Gemini does: llama.cpp, Ollama, vLLM or the model of
+  your Mac with nothing leaving your network, or OpenAI, Anthropic and Google with a key. It can record what a large model answers on
   your journals, as training data for a small model of your own. See [ARRAKIS.md](Documentation/ARRAKIS.md)
 
   **Arrakis has models of its own**, small ones taught to explain journals, of 0.5 to 5 GB, that run on the CPU of the
@@ -78,7 +78,7 @@ tell what to work on next.
   bookmarks; the answer in a window with a line for the next question, kept in a watch of F12 with the entries it names.
   The model reads more of the journal by itself before it answers, and suggests windows to look further in, a list in
   the answer to open or to ask it about; Ask... of the Plugins menu takes a question of your own about the journal.
-  A model of llama.cpp, Ollama or vLLM on your machine, or a service of OpenAI or Anthropic, several of them in one file
+  A model of llama.cpp, Ollama or vLLM on your machine, or a service of OpenAI, Anthropic or Google, several of them in one file
   to compare; an address off the machine is asked about before the first request. Models of its own taught on journals,
   set up by `arrakis-local.sh`, see [A model of Arrakis](#a-model-of-arrakis); the plan of ChatGPT of the user, signed in
   by `arrakis-chatgpt.py`, see [ChatGPT of your plan](#chatgpt-of-your-plan). See [ARRAKIS.md](Documentation/ARRAKIS.md)

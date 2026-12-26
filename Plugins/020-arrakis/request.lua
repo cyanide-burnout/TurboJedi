@@ -2,9 +2,9 @@
 -- https://github.com/cyanide-burnout/TurboJedi
 -- Artem Prilutskiy, 2026
 
--- A request to the service, of the format of OpenAI, of its Responses or of Anthropic, and the text of its answer. Tools that teach a
--- model of one's own make the requests the way this module does: the instructions are prompts/instructions.txt, the
--- entries the lines of listing()
+-- A request to the service, of the format of OpenAI, of its Responses, of Anthropic or of Gemini, and the text of its
+-- answer. Tools that teach a model of one's own make the requests the way this module does: the instructions are
+-- prompts/instructions.txt, the entries the lines of listing()
 
 local plugin   = (...):match('^[^.]+')
 local settings = require(plugin .. '.settings')
@@ -85,6 +85,25 @@ local function clean(text)
   return table.concat(parts)
 end
 
+-- The conversation as steps of Gemini: a message of the user, an answer with the steps it has come of, the steps of a
+-- turn with calls and the results of the calls as they are
+local function makeSteps(messages)
+  local steps = { }
+
+  for _, message in ipairs(messages) do
+    if message.steps then
+      for _, step in ipairs(message.steps) do steps[#steps + 1] = step end
+    elseif message.role then
+      steps[#steps + 1] = { type = (message.role == 'assistant') and 'model_output' or 'user_input',
+                            content = { { type = 'text', text = message.content } } }
+    else
+      steps[#steps + 1] = message
+    end
+  end
+
+  return steps
+end
+
 -- The request of the format of the service: the instructions and the messages so far, the last one of the user or the
 -- results of tools. tools are the ones the model may call, { name, description, parameters } of JSON Schema; last
 -- tells it to answer without them once it has had its share
@@ -115,6 +134,17 @@ function M.send(engine, system, messages, tools, last)
       -- Nothing is kept by the service: the thinking before a call goes back with it, encrypted
       body.tools, body.tool_choice, body.include = offered, last and 'none' or 'auto', { 'reasoning.encrypted_content' }
     end
+  elseif engine.format == 'gemini' then
+    if engine.key then headers['x-goog-api-key'] = engine.key end
+    -- The service would keep the entries for weeks unless told not to
+    body = { model = engine.model, system_instruction = system, input = makeSteps(messages), store = false, stream = false }
+    for index, tool in ipairs(tools or { }) do
+      offered[index] = { type = 'function', name = tool.name, description = tool.description, parameters = tool.parameters }
+    end
+    if tools then body.tools = offered end
+    if tools or engine.tokens then
+      body.generation_config = { max_output_tokens = engine.tokens, tool_choice = tools and (last and 'none' or 'auto') or nil }
+    end
   else
     if engine.key then headers.Authorization = 'Bearer ' .. engine.key end
     -- The whole answer at once: some servers stream when not told, fm serve of macOS for one
@@ -131,7 +161,7 @@ function M.send(engine, system, messages, tools, last)
 end
 
 -- The messages that give the results of the calls back, one text for each call: Anthropic takes them in one message of
--- the user, OpenAI in one message of a tool each, Responses as items of the input
+-- the user, OpenAI in one message of a tool each, Responses as items of the input, Gemini as steps of it
 function M.results(engine, calls, texts)
   local messages = { }
 
@@ -144,6 +174,11 @@ function M.results(engine, calls, texts)
   elseif engine.format == 'responses' then
     for index, call in ipairs(calls) do
       messages[index] = { type = 'function_call_output', call_id = call.id, output = texts[index] }
+    end
+  elseif engine.format == 'gemini' then
+    for index, call in ipairs(calls) do
+      messages[index] = { type = 'function_result', name = call.name, call_id = call.id,
+                          result = { { type = 'text', text = texts[index] } } }
     end
   else
     for index, call in ipairs(calls) do
@@ -260,6 +295,32 @@ local function call(id, name, arguments)
   return { id = id, name = name, arguments = (type(arguments) == 'table') and arguments or { } }
 end
 
+-- The steps of an answer of Gemini, the thinking among them: the service wants them back as they have come
+local function getSteps(data)
+  local steps = { }
+
+  for _, step in ipairs((type(data.steps) == 'table') and data.steps or { }) do
+    if (type(step) == 'table') and (step.type ~= 'user_input') then steps[#steps + 1] = step end
+  end
+
+  return steps
+end
+
+-- An answer as a message of the conversation, for the questions after it
+function M.remember(engine, body, text)
+  local message = { role = 'assistant', content = text }
+
+  if engine.format == 'gemini' then
+    message.steps = { }
+    for _, step in ipairs(getSteps(cjson.decode(body))) do
+      -- A call that nobody has run has no result to go with it
+      if step.type ~= 'function_call' then message.steps[#message.steps + 1] = step end
+    end
+  end
+
+  return message
+end
+
 -- The calls of tools of an answer and the turn of the model as messages of the conversation, which go back with their
 -- results; nil when the model answers without them
 function M.calls(engine, code, body)
@@ -288,6 +349,15 @@ function M.calls(engine, code, body)
       if (type(part) == 'table') and (part.type == 'tool_use') then calls[#calls + 1] = call(part.id, part.name, part.input) end
     end
     return (#calls > 0) and calls or nil, { { role = 'assistant', content = data.content } }
+  end
+
+  if engine.format == 'gemini' then
+    local calls = { }
+    local steps = getSteps(data)
+    for _, step in ipairs(steps) do
+      if step.type == 'function_call' then calls[#calls + 1] = call(step.id, step.name, step.arguments) end
+    end
+    return (#calls > 0) and calls or nil, steps
   end
 
   local choice  = (type(data.choices) == 'table') and data.choices[1]
@@ -337,6 +407,20 @@ function M.answer(engine, code, body)
     text = table.concat(parts, '\n')
     reason = data.stop_reason
     cut    = reason == 'max_tokens'
+  elseif engine.format == 'gemini' then
+    local parts = { }
+    for _, step in ipairs(getSteps(data)) do
+      if (step.type == 'model_output') and (type(step.content) == 'table') then
+        local pieces = { }
+        for _, part in ipairs(step.content) do
+          if (type(part) == 'table') and (part.type == 'text') then pieces[#pieces + 1] = part.text end
+        end
+        parts[#parts + 1] = table.concat(pieces)
+      end
+    end
+    text = table.concat(parts, '\n')
+    reason = data.status
+    cut    = reason == 'incomplete'
   else
     local choice = type(data.choices) == 'table' and data.choices[1]
     text = type(choice) == 'table' and type(choice.message) == 'table' and choice.message.content

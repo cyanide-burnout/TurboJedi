@@ -3,9 +3,9 @@
 -- Artem Prilutskiy, 2026
 
 -- Arrakis: entries explained by a language model behind an HTTP API of the format of OpenAI (llama-server, Ollama,
--- vLLM, colibri, OpenAI) or of Anthropic. On Arrakis they mine the spice, here the sense of the journal. Actions explains
--- the entry under the cursor or the marked ones; the Plugins menu explains the errors among what the window shows
--- without marking them, takes a question of the user about the journal of the window, and tells the settings in
+-- vLLM, colibri, OpenAI), of Anthropic or of Gemini. On Arrakis they mine the spice, here the sense of the journal.
+-- Actions explains the entry under the cursor or the marked ones; the Plugins menu explains the errors among what the
+-- window shows without marking them, takes a question of the user about the journal of the window, and tells the settings in
 -- effect and asks the service whether it answers.
 --
 -- Nothing happens without a file of settings: /etc/turbojedi/arrakis.conf of root for every user, then
@@ -23,9 +23,9 @@
 --   prompt   = /etc/turbojedi/arrakis.prompt
 --   record   = /var/tmp/arrakis.jsonl
 --
--- format is openai, responses or anthropic, which /v1/responses and /v1/messages in the url tell as well; key a token
--- for a service that wants one, chmod 600 the file then; token instead of it the name of a file of the state,
--- ~/.local/state/turbojedi/chatgpt.conf of arrakis-chatgpt.py of TurboJedi for one, with the tokens of a sign-in the plugin
+-- format is openai, responses, anthropic or gemini, which /v1/responses, /v1/messages and /interactions in the url tell as
+-- well; key a token for a service that wants one, chmod 600 the file then; token instead of it the name of a file
+-- of the state, ~/.local/state/turbojedi/chatgpt.conf of arrakis-chatgpt.py of TurboJedi for one, with the tokens of a sign-in the plugin
 -- renews by itself, several runs of TurboJedi in turn; language of the answers, the one of the locale without it; budget characters of entries a
 -- request takes at most, 2000 at least; timeout seconds a request may take, 0 for no limit; tokens of an answer at most, the service
 -- decides without it (2048 for Anthropic, which wants it said). prompt is a file of instructions instead of the ones

@@ -58,7 +58,8 @@ same file serves TurboJedi run as yourself and as root.
 ```
 url      = http://127.0.0.1:8080/v1/chat/completions
 model    = qwen2.5-1.5b-instruct
-# openai, responses or anthropic, which /v1/responses and /v1/messages tell as well
+# openai, responses, anthropic or gemini, which /v1/responses, /v1/messages and /interactions
+# tell as well
 format   = openai
 # a token for a service that wants one: chmod 600 the file then
 key      = ...
@@ -77,7 +78,7 @@ tokens   = 2048
 prompt   = /etc/turbojedi/arrakis.prompt
 # every answer with its request as a line of JSON, to teach a model of your own on
 record   = /var/tmp/arrakis.jsonl
-# the model reads the journal by itself before it answers: yes for anthropic and responses,
+# the model reads the journal by itself before it answers: yes for anthropic, responses and gemini,
 # no for openai, where a server of your own takes them only when started for them, and for prompt
 tools    = yes
 # the windows the model may suggest go along with the instructions built in: no for a model
@@ -151,7 +152,7 @@ offered first beside the ones of `arrakis.d`.
 
 ## Engines
 
-Any service of the API of OpenAI or of Anthropic does, on this machine or not:
+Any service of the API of OpenAI, of Anthropic or of Gemini does, on this machine or not:
 
 | Engine | `url` |
 |---|---|
@@ -161,6 +162,7 @@ Any service of the API of OpenAI or of Anthropic does, on this machine or not:
 | vLLM, a server of your own | its `/v1/chat/completions` |
 | Foundation Models of Apple, `fm serve` of macOS 26 | `http://127.0.0.1:1976/v1/chat/completions` with `model = system`, on the server over `ssh -R`; see [The model of your Mac](#the-model-of-your-mac) |
 | OpenAI, Anthropic | `https://api.openai.com/v1/chat/completions`, `https://api.anthropic.com/v1/messages`, with `key` |
+| Gemini of Google | `https://generativelanguage.googleapis.com/v1/interactions` with `key`; see [Gemini](#gemini) |
 | Ollama Cloud | `https://ollama.com/v1/chat/completions` with `key`; see [Ollama Cloud](#ollama-cloud) |
 | ChatGPT of your plan, Plus or Pro | `https://api.openai.com/v1/responses` with `format = responses` and `token`, written by `arrakis-chatgpt.py`; see [ChatGPT of your plan](#chatgpt-of-your-plan) |
 
@@ -213,6 +215,26 @@ plugin tells to sign in again, which is `arrakis-chatgpt.py` once more. The requ
 limit of five hours is shared with Codex and the other apps of the plan. The entries go to OpenAI, so the first request
 asks, as for any other machine. `token` works for another service of OAuth 2 too: a file with `token_url`, `client_id`,
 `access_token`, `refresh_token` and `expires` in seconds of the epoch, `resource` when the service wants it.
+
+## Gemini
+
+The models of Google answer by their own API, the Interactions, with a key of [Google AI Studio](https://aistudio.google.com/apikey):
+
+```
+url   = https://generativelanguage.googleapis.com/v1/interactions
+model = gemini-3.8-flash
+key   = ...
+```
+
+`chmod 600` the file then. The address tells `format = gemini` by itself, `tools` are on. The names of the models are at
+[ai.google.dev/gemini-api/docs/models](https://ai.google.dev/gemini-api/docs/models); all of them think first, so `tokens`,
+when given, needs several thousand. Every request goes with `store = false`: Google keeps the conversation for up to 55
+days otherwise. What it does with the entries besides is in the
+[terms of the API](https://ai.google.dev/gemini-api/terms), which differ for a free key and a paid one. The entries go to
+Google, so the first request asks, as for any other machine.
+
+The format is made by the documentation of Google and has not been tried with a key yet: tell in the
+[issues](https://github.com/cyanide-burnout/TurboJedi/issues) how it works for you.
 
 ## Ollama Cloud
 

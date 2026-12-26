@@ -77,14 +77,15 @@ local function engine(common, section, name, files, where)
   settings.files = files
 
   settings.format  = settings.format or (settings.url and settings.url:match('/v1/messages$') and 'anthropic') or
-                     (settings.url and settings.url:match('/v1/responses$') and 'responses') or 'openai'
+                     (settings.url and settings.url:match('/v1/responses$') and 'responses') or
+                     (settings.url and settings.url:match('/interactions$') and 'gemini') or 'openai'
   -- Room for the lines that tell what a request is made of and for a few entries, the bookmarks for their oldest and
   -- newest and how many there are over time: a smaller budget is taken as the least
   settings.budget  = math.max(BUDGET, tonumber(settings.budget) or 12000)
   settings.timeout = tonumber(settings.timeout) or 600
   settings.tokens  = tonumber(settings.tokens)
 
-  -- Tools the model calls to read more of the journal by itself: the services of Anthropic and of OpenAI take them, a
+  -- Tools the model calls to read more of the journal by itself: the services of Anthropic, OpenAI and Google take them, a
   -- server of a model on this side only when it is started for them, and a model taught on prompt of its own knows none
   local tools = settings.tools and settings.tools:lower()
 
@@ -113,9 +114,10 @@ local function engine(common, section, name, files, where)
   end
 
   if (not settings.url) or (not settings.url:match('^https?://')) or
-     ((settings.format ~= 'openai') and (settings.format ~= 'anthropic') and (settings.format ~= 'responses')) or
+     ((settings.format ~= 'openai') and (settings.format ~= 'anthropic') and (settings.format ~= 'responses') and
+      (settings.format ~= 'gemini')) or
      ((settings.format ~= 'openai') and (not settings.model)) then
-    error(('%s%s needs url of http or https, format of openai, anthropic or responses, and model for the last two'):format(where,
+    error(('%s%s needs url of http or https, format of openai, anthropic, responses or gemini, and model for the last three'):format(where,
       name and (', the engine ' .. name .. ' there,') or ''))
   end
 

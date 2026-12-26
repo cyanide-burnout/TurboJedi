@@ -89,7 +89,7 @@ local function done(code, body, more, job, mark, asked)
   -- The record is of single requests, the way a model of one's own is taught: the first one and its answer
   if (not job.last) and engine.record then request.keep(job, text) end
 
-  job.messages[#job.messages + 1] = { role = 'assistant', content = text }
+  job.messages[#job.messages + 1] = request.remember(engine, body, text)
 
   local index   = #job.messages
   local cleaned, windows = tools.windows(text)
