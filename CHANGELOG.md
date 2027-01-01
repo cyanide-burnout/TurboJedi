@@ -30,7 +30,8 @@ Arrakis talks to the models of Google as well.
 - Under sudo plugins are read from the very place that has been checked, tmux is asked as the user it belongs to, and a
   command of a plugin that cannot be killed no longer hangs the screen
 - D-Bus: methods after a user mistyped in a file of `allow.d` are given to nobody, not to the user before; the entries
-  of an answer take 16 MiB at most, go on with `before` or `after`, see [DBUS.md](Documentation/DBUS.md); a plugin that
+  of an answer take 16 MiB at most, go on with `before` or `after`, and an entry larger than that by itself comes with
+  its longest values cut instead of taking TurboJedi off the bus, see [DBUS.md](Documentation/DBUS.md); a plugin that
   waits inside of a call no longer breaks the call
 - Plugins: `removed(watch, layout)` tells of a watch another layout has taken away too; a plugin that fails to load
   leaves nothing of itself; `fetch()` of this machine goes past the proxy of the environment. See
