@@ -3,6 +3,41 @@
 Every release has a theme of its own, the patch releases after it finish the same one. Packages of every release are on
 the [releases page](https://github.com/cyanide-burnout/TurboJedi/releases).
 
+## 0.25 — 2027-01-01
+
+The whole of TurboJedi read through once more, from the journal to the packages, and what has been found put right;
+Arrakis talks to the models of Google as well.
+
+- Arrakis takes the models of Gemini by the API of Google, `https://generativelanguage.googleapis.com/v1/interactions`
+  with a key of Google AI Studio, the tools and the questions about an answer included; every request tells the service
+  to keep nothing. See [Gemini](Documentation/ARRAKIS.md#gemini)
+- A rare filter reads its history by steps, the windows go on meanwhile; a moment far from what the window has read
+  opens the window around it; a search goes on through the history with Cancel, in Marked only it stays among the marked
+  entries
+- Texts of a filter without the case find Cyrillic, Greek and any other alphabet, not Latin alone; a long line with many
+  colors is drawn without a delay
+- The simple filter fits a terminal of 80 columns, and a value too long for it opens in the full one instead of being cut
+- A layout is written aside and put in place once whole: a full disk leaves the one there was; `-D` with a relative path
+  is kept whole in it
+- The wheel and the arrows go through a long answer in a watch line by line, and a watch calls no more once the line it
+  has called for is gone
+- Under sudo the ban of fail2ban warns of the address of your own SSH session, which sudo hides; addresses with a port,
+  at the end of a sentence or as `::ffff:` are found by the plugins of the network and of fail2ban
+- Arrakis keeps the renewed token of a ChatGPT sign-in when it could not be written at once, and bytes of an entry that
+  are not UTF-8 no longer make a service refuse the request. An entry of several bookmarks is told once
+- Check for updates tells a release once its packages are there, the one `install.sh` takes; a check cut off by the exit
+  is made on the next start, and what one TurboJedi has found the others tell as well
+- Under sudo plugins are read from the very place that has been checked, tmux is asked as the user it belongs to, and a
+  command of a plugin that cannot be killed no longer hangs the screen
+- D-Bus: methods after a user mistyped in a file of `allow.d` are given to nobody, not to the user before; the entries
+  of an answer take 16 MiB at most, go on with `before` or `after`, see [DBUS.md](Documentation/DBUS.md); a plugin that
+  waits inside of a call no longer breaks the call
+- Plugins: `removed(watch, layout)` tells of a watch another layout has taken away too; a plugin that fails to load
+  leaves nothing of itself; `fetch()` of this machine goes past the proxy of the environment. See
+  [LUA.md](Documentation/LUA.md)
+- `make install` takes `DESTDIR` and `PREFIX` together; `arrakis-local.sh --remove` takes away what a run stopped halfway
+  has left
+
 ## 0.24 — 2026-12-12
 
 TurboJedi itself never goes to the network: a newer release and the announcements of the project come from a plugin of
