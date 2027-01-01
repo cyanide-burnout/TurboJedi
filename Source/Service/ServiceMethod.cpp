@@ -223,12 +223,18 @@ static int GetMarked(sd_bus_message* message, void*, sd_bus_error* error)
   records = ReadJournalRecords(window->view->getFilter(), cursors);
   size    = 0;
 
-  for (index = 0; (index < records.size()) && (size < BUS_ROOM); index ++)
+  for (index = 0; index < records.size(); index ++)
   {
     size += GetRecordSize(records[index]);
+
+    if ((size > BUS_ROOM) &&
+        (index > 0))
+    {
+      break;
+    }
   }
 
-  // The rest would not go into the answer, the count of all tells that there are more
+  // The rest would not go into the answer, the count of all tells that there are more; the first one goes in any case
   records.resize(index);
 
   return Reply(message, [&] (sd_bus_message* reply)

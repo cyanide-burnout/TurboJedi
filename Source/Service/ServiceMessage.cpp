@@ -174,6 +174,49 @@ int AppendFilter(sd_bus_message* message, const JournalFilter& filter)
   return result;
 }
 
+static bool IsShorter(const std::pair<std::string, std::string>& first, const std::pair<std::string, std::string>& second)
+{
+  return first.second.size() < second.second.size();
+}
+
+// An entry larger than an answer, such as one with a core dump in it: its longest values are cut until it fits. The bus
+// closes the connection of one who sends more than it takes, TurboJedi would not be there for anybody then
+static JournalRecord CutEntry(const JournalRecord& fields)
+{
+  size_t size;
+  size_t last;
+  size_t length;
+  JournalRecord result;
+
+  result = fields;
+
+  while ((size = GetRecordSize(result)) > BUS_ROOM)
+  {
+    std::string& value = std::max_element(result.begin(), result.end(), IsShorter)->second;
+
+    if (value.empty())
+    {
+      // Names alone, more of them than an entry of the journal has
+      result.pop_back();
+      continue;
+    }
+
+    length = value.size() - std::min(value.size(), size - BUS_ROOM);
+    last   = (length > 3) ? (length - 3) : 0;
+
+    while ((length > last) &&
+           ((value[length] & 0xc0) == 0x80))
+    {
+      // Not inside of a character, of 4 bytes at most: the text would go as bytes
+      length --;
+    }
+
+    value.resize(length);
+  }
+
+  return result;
+}
+
 // An entry as a{sv}: a field once is s, several times as, binary ay or aay, the timestamps t
 int AppendEntry(sd_bus_message* message, const JournalRecord& fields)
 {
@@ -181,6 +224,11 @@ int AppendEntry(sd_bus_message* message, const JournalRecord& fields)
   bool text;
   std::vector<std::string> names;
   std::map<std::string, std::vector<std::string>> values;
+
+  if (GetRecordSize(fields) > BUS_ROOM)
+  {
+    return AppendEntry(message, CutEntry(fields));
+  }
 
   for (const std::pair<std::string, std::string>& field : fields)
   {

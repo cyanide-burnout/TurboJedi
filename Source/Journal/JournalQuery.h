@@ -39,7 +39,7 @@ class JournalQuery
     std::vector<JournalRecord> records;
     const char* stopped;  // Why it has ended before the journal or the range: limit, scan, time, cancel; nullptr when it has not
     size_t scanned;       // Entries of the matches looked at
-    size_t room;          // Bytes of the entries kept at most, whatever the limit of their count; the last one goes in whole
+    size_t room;          // Bytes of the entries kept at most, whatever the limit of their count; the first one goes in any case
     bool over;
 
   private:

@@ -140,6 +140,7 @@ bool JournalQuery::step(int64_t deadline)
 {
   int count;
   int result;
+  size_t size;
   uint64_t stamp;
 
   while (!over)
@@ -194,7 +195,18 @@ bool JournalQuery::step(int64_t deadline)
       }
 
       records.push_back(CollectJournalFields(journal));
-      room -= std::min(room, GetRecordSize(records.back()));
+      size = GetRecordSize(records.back());
+
+      if ((size > room) &&
+          (records.size() > 1))
+      {
+        // The next query begins with it, a single one goes in whatever its size is
+        records.pop_back();
+        stop("limit");
+        break;
+      }
+
+      room -= std::min(room, size);
 
       if ((records.size() >= limit) ||
           (room == 0))

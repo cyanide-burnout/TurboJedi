@@ -234,8 +234,9 @@ Options of other names are left alone.
 
 The answer is the entries and why the query has stopped: `limit`, `scan`, `time`, or empty when the journal or the range
 has ended. The entries of an answer take 16 MiB at most, the query stops by `limit` there as well, and `GetMarked()`
-gives the first ones that fit: go on with `before` or `after` the last one. A query is read by steps between the events
-of the screen, the windows go on meanwhile. Up to 4 queries go on at once, a fifth one gets `Busy`.
+gives the first ones that fit: go on with `before` or `after` the last one. An entry larger than that by itself, one with
+a core dump in it, comes alone, its longest values cut. A query is read by steps between the events of the screen, the
+windows go on meanwhile. Up to 4 queries go on at once, a fifth one gets `Busy`.
 
 ### The screen
 
