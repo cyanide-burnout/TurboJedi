@@ -3,7 +3,7 @@
 
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 #define PCRE2_CODE_UNIT_WIDTH  8
 #include <pcre2.h>

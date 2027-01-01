@@ -1,6 +1,6 @@
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // JournalView moved through: the rows of the lines, the order, Find, a moment, the cursor and its history
 

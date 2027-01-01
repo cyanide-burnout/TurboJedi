@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- A core dump systemd-coredump has told about: what it knows of it, a copy of that, its stack in gdb; they only look
 

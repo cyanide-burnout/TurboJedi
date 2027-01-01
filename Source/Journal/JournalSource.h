@@ -3,7 +3,7 @@
 
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // Ends the wait of Turbo Vision for events when a journal changes, the application goes on to idle() then
 

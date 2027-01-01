@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- The base of SQLite of the user the bookmarks are kept in: opened once it is needed, its queries, its transactions. The
 -- schema is in BOOKMARKS.md, for anything else that reads it

@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- A request to the service, of the format of OpenAI, of its Responses, of Anthropic or of Gemini, and the text of its
 -- answer. Tools that teach a model of one's own make the requests the way this module does: the instructions are

@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Bookmarks: an entry, or the selected ones, kept with a comment and a topic in a base of SQLite of the user, a copy of
 -- every entry along, so that they are there after the journal has rotated. The Actions menu tells and changes the

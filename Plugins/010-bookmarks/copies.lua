@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- The copies of the entries a bookmark keeps: every field as JSON, cut past a limit, so that a bookmark is there after
 -- the journal has rotated

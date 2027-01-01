@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- The unit and the process of an entry: they are only looked at, nothing is changed. The state of the unit comes from
 -- systemd over D-Bus into the title of its status

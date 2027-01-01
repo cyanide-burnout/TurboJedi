@@ -1,6 +1,6 @@
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // JournalView read: the journal opened, the entries as lines, the history brought in front, what a window keeps
 

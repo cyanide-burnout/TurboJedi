@@ -3,7 +3,7 @@
 
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // What the parts of the service share: the headers, the limits of a call, the calls going on, the permissions and the
 // helpers one part has of another

@@ -1,6 +1,6 @@
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // Interface of Lua: the dialogs, and open(), find(), seek(), query() and mark() in the window of the menu
 

@@ -1,6 +1,6 @@
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // JournalView drawn: the lines, their columns and colors, the title of the frame and the line of the status
 

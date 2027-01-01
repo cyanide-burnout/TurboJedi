@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # TurboJedi, Turbo Journald Interface
 # https://github.com/cyanide-burnout/TurboJedi
-# Artem Prilutskiy, 2026
+# Artem Prilutskiy, 2026-2027
 
 # A server of the Model Context Protocol over stdio that gives an AI agent the workspace of TurboJedi: the instances
 # running on this machine, their windows, the entry under the cursor, the marked entries, queries of the journal, the

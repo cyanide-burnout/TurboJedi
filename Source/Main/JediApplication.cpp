@@ -1,6 +1,6 @@
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 #define Uses_TDeskTop
 #define Uses_TSubMenu
@@ -1014,7 +1014,7 @@ void JediApplication::showAbout()
 
   // The repository the build comes from, a build without one leaves the line out
   link = REPOSITORY;
-  text = "\003TurboJedi " VERSION "\n\003Turbo Journald Interface\n\003Artem Prilutskiy, 2026";
+  text = "\003TurboJedi " VERSION "\n\003Turbo Journald Interface\n\003Artem Prilutskiy, 2026-2027";
   text = link.empty() ? text : (text + "\n\n\003" + link);
 
   // Wider than a message box usually is, the address fits on its line, an empty row stays above the button

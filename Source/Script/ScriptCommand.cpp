@@ -1,6 +1,6 @@
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // Interface of Lua: execute(), log(), append(), regex(), matches(), which(), quote(), settings(), where(), lock(), sudo()
 // and date()

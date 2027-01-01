@@ -2,7 +2,7 @@
 
 # TurboJedi, Turbo Journald Interface
 # https://github.com/cyanide-burnout/TurboJedi
-# Artem Prilutskiy, 2026
+# Artem Prilutskiy, 2026-2027
 
 # debian/changelog from git: an entry per tag with the commits it has brought, the newest on top,
 # the commits after the last tag go to the version being built; without git a single entry of the build

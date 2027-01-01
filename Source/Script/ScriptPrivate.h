@@ -3,7 +3,7 @@
 
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // What the parts of the interface of Lua share: the state, the phase of a call, what it is made of, and the
 // functions one part has of another. JediScript.h is the interface for the rest of TurboJedi

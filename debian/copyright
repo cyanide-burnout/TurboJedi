@@ -3,7 +3,7 @@ Upstream-Name: TurboJedi
 Source: https://github.com/cyanide-burnout/TurboJedi
 
 Files: *
-Copyright: 2026 Artem Prilutskiy
+Copyright: 2026-2027 Artem Prilutskiy
 License: MIT
 
 Files: Import/tvision/*

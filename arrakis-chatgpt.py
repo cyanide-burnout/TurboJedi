@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # TurboJedi, Turbo Journald Interface
 # https://github.com/cyanide-burnout/TurboJedi
-# Artem Prilutskiy, 2026
+# Artem Prilutskiy, 2026-2027
 
 # Signs in to ChatGPT for the Arrakis plugin of TurboJedi, so that the plan of the user answers, Plus or Pro, instead of
 # a key of the API paid by its tokens: Sign in with ChatGPT of OpenAI for open-source apps run by the user. It runs where

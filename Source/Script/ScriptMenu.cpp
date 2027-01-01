@@ -1,6 +1,6 @@
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // Interface of Lua: on('actions'), on('menu'), menu:add() and menu:sub(); the Actions menu of an entry and the Plugins
 // menu of the menu bar

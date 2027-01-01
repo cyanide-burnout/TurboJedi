@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Tokens of OAuth 2 of an engine whose token = names a file of the state of TurboJedi, ~/.local/state/turbojedi/name,
 -- under sudo the one of the user of sudo: the one who signs in writes it, arrakis-chatgpt.py of TurboJedi for ChatGPT, and the

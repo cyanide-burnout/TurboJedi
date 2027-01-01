@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- A job: a request in a watch of its own, its answer there and on the screen, the entries the answer names as lines that
 -- go to them, the windows it suggests in its dialog, and the questions about the answer with the whole

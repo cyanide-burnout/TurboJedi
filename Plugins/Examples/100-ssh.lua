@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Attacks on the SSH server of this machine as they come, in a watch while TurboJedi is open: an address a line with its
 -- failures in the last minute and in all, the user names it has tried and the time of its last try, the busiest on top.

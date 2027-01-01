@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- The Plugins menu: Bookmarks and Topics, submenus of what is done, then the list of the bookmarks or the topics, and
 -- Find in bookmarks

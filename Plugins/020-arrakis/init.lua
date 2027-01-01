@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Arrakis: entries explained by a language model behind an HTTP API of the format of OpenAI (llama-server, Ollama,
 -- vLLM, colibri, OpenAI), of Anthropic or of Gemini. On Arrakis they mine the spice, here the sense of the journal.

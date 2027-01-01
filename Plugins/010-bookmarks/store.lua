@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Bookmarks and topics in the base: made, changed, removed, looked up and told as text. Everything here takes the base
 -- open, a change is one transaction

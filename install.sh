@@ -2,7 +2,7 @@
 
 # TurboJedi, Turbo Journald Interface
 # https://github.com/cyanide-burnout/TurboJedi
-# Artem Prilutskiy, 2026
+# Artem Prilutskiy, 2026-2027
 
 # Installs the package of the latest release that fits the distribution and the architecture of this machine:
 #

@@ -1,6 +1,6 @@
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // Interface of Lua: poll(), timeout(), notify() and fetch(), their handles, and the events of plugins between the ones of Turbo Vision
 

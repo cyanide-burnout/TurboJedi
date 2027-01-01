@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- What a model does with the journal besides reading the entries it has been given: the tools it calls to read more of
 -- it before it answers, and the windows it suggests at the end of an answer, which become lines of the watch of the job.

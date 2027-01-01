@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Tells whether fail2ban has banned an address of an entry, bans or unbans it. A ban of the wrong address can lock its
 -- user out, the own one included: Ban asks for the jail and a confirmation, warns about the address of the own SSH

@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Block devices of an entry of the kernel or smartd: the device, its mounts, udev, SMART or a copy are chosen for each.
 -- They only look; an example to link on purpose, as names of devices come up in messages by chance, and SMART needs root

@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- What the user sees of the bookmarks: a list of them with its items and the ones of other plugins, a bookmark chosen
 -- from it, the watch of Show, the entries marked in the window, and the dialogs the menus share

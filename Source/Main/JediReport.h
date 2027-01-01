@@ -3,7 +3,7 @@
 
 // TurboJedi, Turbo Journald Interface
 // https://github.com/cyanide-burnout/TurboJedi
-// Artem Prilutskiy, 2026
+// Artem Prilutskiy, 2026-2027
 
 // The watches that call for the user, told to the terminal as DetectTerminal() has found it. By the Program Status
 // Protocol, OSC 7501, when the terminal takes it: Rex shows them on the tab of TurboJedi and in its list of sessions

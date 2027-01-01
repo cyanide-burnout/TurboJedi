@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Asterisk: the calls, channels, endpoints, modules and steps of the dialplan an entry names, an item for each with its
 -- actions chosen there, a watch of a call. For an agent over MCP the calls of a number, what a call has been, and the

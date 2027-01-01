@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- The settings of Arrakis: the engines of arrakis.conf, the one chosen of several, and the addresses of other machines
 -- the user has said yes to. Read once the module is required: engines, or nil when nothing is set up, and failure when

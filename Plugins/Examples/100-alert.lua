@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Alerts while TurboJedi is open: a watch for every rule of ~/.config/turbojedi/alert.conf, its count and last time in
 -- the status of the watch, the entries in its lines, F12 shows them. Without the file the plugin does nothing. Only while

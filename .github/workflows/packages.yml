@@ -1,6 +1,6 @@
 # TurboJedi, Turbo Journald Interface
 # https://github.com/cyanide-burnout/TurboJedi
-# Artem Prilutskiy, 2026
+# Artem Prilutskiy, 2026-2027
 
 # Packages for Debian, Ubuntu, Fedora, RHEL, Amazon Linux and openSUSE on amd64 and arm64 and for Arch Linux on amd64,
 # each built natively in a container of its distribution; a tag v* puts them all to its release

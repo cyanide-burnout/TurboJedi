@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- The Actions menu: the bookmark of the entry under the cursor, its comment, its topic and its removal; and a bookmark
 -- of the selection when there is one

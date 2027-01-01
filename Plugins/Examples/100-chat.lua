@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- Sends an entry, or the marked ones, to a chat through its webhook: Slack, Mattermost, Rocket.Chat, Discord, Telegram
 -- or ntfy. An example to link on purpose: the entries leave the machine. The chat is told by ~/.config/turbojedi/chat.conf

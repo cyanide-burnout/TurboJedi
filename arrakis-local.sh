@@ -2,7 +2,7 @@
 
 # TurboJedi, Turbo Journald Interface
 # https://github.com/cyanide-burnout/TurboJedi
-# Artem Prilutskiy, 2026
+# Artem Prilutskiy, 2026-2027
 
 # Sets up a model of Arrakis on this machine: llama-server, the model the memory carries, a service that runs it and a
 # file of arrakis.d that tells the plugin where it is.

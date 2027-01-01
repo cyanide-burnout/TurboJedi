@@ -1,6 +1,6 @@
 -- TurboJedi, Turbo Journald Interface
 -- https://github.com/cyanide-burnout/TurboJedi
--- Artem Prilutskiy, 2026
+-- Artem Prilutskiy, 2026-2027
 
 -- The repository of TurboJedi on GitHub: a newer release, the package of another distribution after an upgrade of the
 -- system and the open announcements of the project, kept in the watch GitHub and checked once a day when the user has

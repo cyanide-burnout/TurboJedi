@@ -2,7 +2,7 @@
 
 # TurboJedi, Turbo Journald Interface
 # https://github.com/cyanide-burnout/TurboJedi
-# Artem Prilutskiy, 2026
+# Artem Prilutskiy, 2026-2027
 
 # Package of the distribution this runs on, as root in its container from the root of a clone with tags and
 # the submodule: installs what the build needs, builds, and leaves the package in dist/ named after the distribution
